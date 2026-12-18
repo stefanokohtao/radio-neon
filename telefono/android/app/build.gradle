@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+// La firma vive fuori dal progetto (~/.config/radio-neon): va riusata sempre, se no i telefoni rifiutano gli aggiornamenti.
+def cartellaFirma = new File(System.getProperty('user.home'), '.config/radio-neon')
+def parola = new File(cartellaFirma, 'parola.txt')
+
+android {
+    namespace 'app.radioneon'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.radioneon'
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName '2'
+    }
+    signingConfigs {
+        release {
+            storeFile new File(cartellaFirma, 'radio-neon.keystore')
+            storePassword parola.exists() ? parola.text.trim() : ''
+            keyAlias 'radioneon'
+            keyPassword parola.exists() ? parola.text.trim() : ''
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}

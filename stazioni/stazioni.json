@@ -1,0 +1,1336 @@
+{
+ "nota": "Radio gratuite verificate da stazioni/verifica.py: rispondono in rete e suonano dentro Radio Neon. Non modificare a mano: cambia candidate.json e rilancia la verifica.",
+ "verificate": "2026-12-13",
+ "predefinita": "g_psyndora_chill",
+ "stazioni": [
+  {
+   "id": "g_psyndora_chill",
+   "nome": "Psyndora Chillout",
+   "genere": "psychill",
+   "url": [
+    "https://cast.magicstreams.gr/sc/psychill/stream",
+    "http://cast.magicstreams.gr:9125/stream"
+   ],
+   "sito": "https://www.psyndora.com/",
+   "paese": "GR",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_radiozora_chill",
+   "nome": "RadiOzora Chill",
+   "genere": "psychill",
+   "url": [
+    "https://chill.out.airtime.pro/chill_a",
+    "http://chill.out.airtime.pro:8000/chill_a"
+   ],
+   "sito": "https://radiozora.fm/",
+   "paese": "HU",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_psychedelik_chill",
+   "nome": "Psychedelik Ambient Chill",
+   "genere": "psychill",
+   "url": [
+    "http://163.172.98.143:8002/relay.mp3"
+   ],
+   "sito": "http://www.psychedelik.com/",
+   "paese": "FR",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_1fm_psychill",
+   "nome": "1.FM Ambient Psychill",
+   "genere": "psychill",
+   "url": [
+    "https://strm112.1.fm/ambientpsy_mobile_mp3",
+    "http://strm112.1.fm/ambientpsy_mobile_mp3"
+   ],
+   "sito": "https://www.1.fm/",
+   "paese": "CH",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_psybient",
+   "nome": "Radio Caprice · Psybient",
+   "genere": "psychill",
+   "url": [
+    "http://79.111.14.76:9023/;"
+   ],
+   "sito": "http://radcap.ru/psybient.html",
+   "paese": "RU",
+   "kbps": 0,
+   "formato": "",
+   "titoli": true
+  },
+  {
+   "id": "g_mixlive_psybient",
+   "nome": "MixLive · Psybient Sunset",
+   "genere": "psychill",
+   "url": [
+    "https://listen.openstream.co/6517/audio"
+   ],
+   "sito": "https://mixlive.net/",
+   "paese": "IE",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_psyradio_chill",
+   "nome": "PsyRadio · Chillout",
+   "genere": "psychill",
+   "url": [
+    "http://streamer.psyradio.org:8020/stream",
+    "http://streamer.psyradio.org:8020/;listen.mp3"
+   ],
+   "sito": "http://psyradio.fm/",
+   "paese": "DE",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_goa_chillout",
+   "nome": "PsyRadio · Goa Chillout",
+   "genere": "psychill",
+   "url": [
+    "http://komplex2.psyradio.org:8020/"
+   ],
+   "sito": "http://psyradio.fm/",
+   "paese": "DE",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_paradise_chill",
+   "nome": "Paradisehunter Chillout",
+   "genere": "psychill",
+   "url": [
+    "https://radio.paradisehunter.de/listen/chillout/radio.mp3"
+   ],
+   "sito": "https://paradisehunter.de/",
+   "paese": "DE",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_nosystem_chillum",
+   "nome": "NoSystem · Chillum",
+   "genere": "psychill",
+   "url": [
+    "http://nosystem.giize.com:2086/psychillum"
+   ],
+   "sito": "http://nosystem.giize.com/",
+   "paese": "",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_enigmatic",
+   "nome": "Enigmatic Immersion",
+   "genere": "psychill",
+   "url": [
+    "http://radio.enigmatic.su:8040/radio"
+   ],
+   "sito": "http://enigmatic.su/",
+   "paese": "RU",
+   "kbps": 64,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_deepinspace",
+   "nome": "Deep In Space",
+   "genere": "psychill",
+   "url": [
+    "https://stream.drugradio.ru:8020/stream128"
+   ],
+   "sito": "https://deepinspace.ru/",
+   "paese": "RU",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_soma_groovesalad",
+   "nome": "SomaFM · Groove Salad",
+   "genere": "chillout",
+   "url": [
+    "https://ice2.somafm.com/groovesalad-256-mp3",
+    "https://ice6.somafm.com/groovesalad-256-mp3",
+    "https://ice4.somafm.com/groovesalad-256-mp3",
+    "https://ice2.somafm.com/groovesalad-128-mp3"
+   ],
+   "sito": "https://somafm.com/groovesalad/",
+   "paese": "US",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_soma_gsclassic",
+   "nome": "SomaFM · Groove Salad Classic",
+   "genere": "chillout",
+   "url": [
+    "https://ice2.somafm.com/gsclassic-128-mp3",
+    "https://ice6.somafm.com/gsclassic-128-mp3",
+    "https://ice4.somafm.com/gsclassic-128-mp3"
+   ],
+   "sito": "https://somafm.com/gsclassic/",
+   "paese": "US",
+   "kbps": 160,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_soma_lush",
+   "nome": "SomaFM · Lush",
+   "genere": "chillout",
+   "url": [
+    "https://ice2.somafm.com/lush-128-mp3",
+    "https://ice6.somafm.com/lush-128-mp3",
+    "https://ice4.somafm.com/lush-128-mp3"
+   ],
+   "sito": "https://somafm.com/lush/",
+   "paese": "US",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_soma_beatblender",
+   "nome": "SomaFM · Beat Blender",
+   "genere": "house",
+   "url": [
+    "https://ice2.somafm.com/beatblender-128-mp3",
+    "https://ice6.somafm.com/beatblender-128-mp3",
+    "https://ice4.somafm.com/beatblender-128-mp3"
+   ],
+   "sito": "https://somafm.com/beatblender/",
+   "paese": "US",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_soma_secretagent",
+   "nome": "SomaFM · Secret Agent",
+   "genere": "chillout",
+   "url": [
+    "https://ice2.somafm.com/secretagent-128-mp3",
+    "https://ice6.somafm.com/secretagent-128-mp3",
+    "https://ice4.somafm.com/secretagent-128-mp3"
+   ],
+   "sito": "https://somafm.com/secretagent/",
+   "paese": "US",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_soma_suburbsofgoa",
+   "nome": "SomaFM · Suburbs of Goa",
+   "genere": "chillout",
+   "url": [
+    "https://ice2.somafm.com/suburbsofgoa-128-mp3",
+    "https://ice6.somafm.com/suburbsofgoa-128-mp3",
+    "https://ice4.somafm.com/suburbsofgoa-128-mp3"
+   ],
+   "sito": "https://somafm.com/suburbsofgoa/",
+   "paese": "US",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_1fm_chillout",
+   "nome": "1.FM Chillout Lounge",
+   "genere": "chillout",
+   "url": [
+    "https://strm112.1.fm/chilloutlounge_mobile_mp3",
+    "http://strm112.1.fm/chilloutlounge_mobile_mp3"
+   ],
+   "sito": "https://www.1.fm/",
+   "paese": "CH",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_181_chilled",
+   "nome": "181.FM Chilled Out",
+   "genere": "chillout",
+   "url": [
+    "https://listen.181fm.com/181-chilled_128k.mp3"
+   ],
+   "sito": "https://181.fm/",
+   "paese": "US",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_chilltrax",
+   "nome": "Chilltrax",
+   "genere": "chillout",
+   "url": [
+    "http://server1.chilltrax.com:9000/"
+   ],
+   "sito": "https://www.chilltrax.com/",
+   "paese": "US",
+   "kbps": 0,
+   "formato": "",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_chillout",
+   "nome": "Radio Caprice · Chill Out",
+   "genere": "chillout",
+   "url": [
+    "http://79.111.14.76:8000/chillout",
+    "http://79.111.14.76:9067/"
+   ],
+   "sito": "http://radcap.ru/",
+   "paese": "RU",
+   "kbps": 320,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_record_chillout",
+   "nome": "Radio Record · Chill-Out",
+   "genere": "chillout",
+   "url": [
+    "https://radiorecord.hostingradio.ru/chil96.aacp"
+   ],
+   "sito": "https://www.radiorecord.ru/",
+   "paese": "RU",
+   "kbps": 0,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_sunshine_chillout",
+   "nome": "Sunshine Live · Chillout",
+   "genere": "chillout",
+   "url": [
+    "http://stream.sunshine-live.de/sp8/mp3-192/stream.sunshine-live.de/"
+   ],
+   "sito": "https://www.sunshine-live.de/",
+   "paese": "DE",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_chillhouse_live",
+   "nome": "Chillhouse Live",
+   "genere": "chillout",
+   "url": [
+    "https://stream.chillhouse-live.com/live"
+   ],
+   "sito": "https://chillhouse-live.com/",
+   "paese": "DE",
+   "kbps": 320,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_antenne_chill",
+   "nome": "Antenne Bayern · Chillout",
+   "genere": "chillout",
+   "url": [
+    "http://mp3channels.webradio.antenne.de/chillout"
+   ],
+   "sito": "https://www.antenne.de/",
+   "paese": "DE",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_0n_chillout",
+   "nome": "0N · Chillout",
+   "genere": "chillout",
+   "url": [
+    "https://0n-chillout.radionetz.de/0n-chillout.aac"
+   ],
+   "sito": "http://www.0nradio.com/",
+   "paese": "DE",
+   "kbps": 64,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_soma_dronezone",
+   "nome": "SomaFM · Drone Zone",
+   "genere": "ambient",
+   "url": [
+    "https://ice2.somafm.com/dronezone-256-mp3",
+    "https://ice6.somafm.com/dronezone-256-mp3",
+    "https://ice4.somafm.com/dronezone-256-mp3",
+    "https://ice2.somafm.com/dronezone-128-mp3"
+   ],
+   "sito": "https://somafm.com/dronezone/",
+   "paese": "US",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_soma_deepspace",
+   "nome": "SomaFM · Deep Space One",
+   "genere": "ambient",
+   "url": [
+    "https://ice2.somafm.com/deepspaceone-128-mp3",
+    "https://ice6.somafm.com/deepspaceone-128-mp3",
+    "https://ice4.somafm.com/deepspaceone-128-mp3"
+   ],
+   "sito": "https://somafm.com/deepspaceone/",
+   "paese": "US",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_soma_spacestation",
+   "nome": "SomaFM · Space Station Soma",
+   "genere": "ambient",
+   "url": [
+    "https://ice2.somafm.com/spacestation-320-mp3",
+    "https://ice6.somafm.com/spacestation-320-mp3",
+    "https://ice4.somafm.com/spacestation-320-mp3",
+    "https://ice2.somafm.com/spacestation-128-mp3"
+   ],
+   "sito": "https://somafm.com/spacestation/",
+   "paese": "US",
+   "kbps": 320,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_soma_synphaera",
+   "nome": "SomaFM · Synphaera",
+   "genere": "ambient",
+   "url": [
+    "https://ice2.somafm.com/synphaera-256-mp3",
+    "https://ice6.somafm.com/synphaera-256-mp3",
+    "https://ice4.somafm.com/synphaera-256-mp3",
+    "https://ice2.somafm.com/synphaera-128-mp3"
+   ],
+   "sito": "https://somafm.com/synphaera/",
+   "paese": "US",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_soma_missioncontrol",
+   "nome": "SomaFM · Mission Control",
+   "genere": "ambient",
+   "url": [
+    "https://ice2.somafm.com/missioncontrol-128-mp3",
+    "https://ice6.somafm.com/missioncontrol-128-mp3",
+    "https://ice4.somafm.com/missioncontrol-128-mp3"
+   ],
+   "sito": "https://somafm.com/missioncontrol/",
+   "paese": "US",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_soma_darkzone",
+   "nome": "SomaFM · The Dark Zone",
+   "genere": "ambient",
+   "url": [
+    "https://ice2.somafm.com/darkzone-256-mp3",
+    "https://ice6.somafm.com/darkzone-256-mp3",
+    "https://ice4.somafm.com/darkzone-256-mp3",
+    "https://ice2.somafm.com/darkzone-128-mp3"
+   ],
+   "sito": "https://somafm.com/darkzone/",
+   "paese": "US",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_asp",
+   "nome": "Ambient Sleeping Pill",
+   "genere": "ambient",
+   "url": [
+    "https://radio.stereoscenic.com/asp-h",
+    "http://radio.stereoscenic.com/asp-h"
+   ],
+   "sito": "https://ambientsleepingpill.com/",
+   "paese": "US",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_ambient_modern",
+   "nome": "Ambient Modern",
+   "genere": "ambient",
+   "url": [
+    "https://radio.stereoscenic.com/mod-h",
+    "http://radio.stereoscenic.com/mod-h"
+   ],
+   "sito": "https://ambientmodern.com/",
+   "paese": "US",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_ambientfm",
+   "nome": "ambient.fm",
+   "genere": "ambient",
+   "url": [
+    "https://ambient.fm/live/"
+   ],
+   "sito": "https://ambient.fm/",
+   "paese": "US",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_record_ambient",
+   "nome": "Radio Record · Ambient",
+   "genere": "ambient",
+   "url": [
+    "https://radiorecord.hostingradio.ru/ambient96.aacp"
+   ],
+   "sito": "https://www.radiorecord.ru/",
+   "paese": "RU",
+   "kbps": 0,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_drone",
+   "nome": "Radio Caprice · Drone Ambient",
+   "genere": "ambient",
+   "url": [
+    "http://79.111.119.111:8000/droneambient",
+    "http://79.111.119.111:9135/;"
+   ],
+   "sito": "http://radcap.ru/",
+   "paese": "RU",
+   "kbps": 320,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_darkambient",
+   "nome": "Radio Caprice · Dark Ambient",
+   "genere": "ambient",
+   "url": [
+    "http://79.120.39.202:8000/darkambient",
+    "http://79.120.39.202:9095/"
+   ],
+   "sito": "http://radcap.ru/",
+   "paese": "RU",
+   "kbps": 320,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_psyradio_prog",
+   "nome": "PsyRadio · Progressive",
+   "genere": "psytrance",
+   "url": [
+    "http://streamer.psyradio.org:8010/stream",
+    "http://streamer.psyradio.org:8010/;listen.mp3"
+   ],
+   "sito": "http://psyradio.fm/",
+   "paese": "DE",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_1fm_psytrance",
+   "nome": "1.FM BOM Psytrance",
+   "genere": "psytrance",
+   "url": [
+    "https://strm112.1.fm/psytrance_mobile_mp3",
+    "http://strm112.1.fm/psytrance_mobile_mp3"
+   ],
+   "sito": "https://www.1.fm/",
+   "paese": "CH",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_psyndora_psy",
+   "nome": "Psyndora Psytrance",
+   "genere": "psytrance",
+   "url": [
+    "https://cast.magicstreams.gr/sc/psyndora/stream"
+   ],
+   "sito": "https://www.psyndora.com/",
+   "paese": "GR",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_radiozora",
+   "nome": "RadiOzora",
+   "genere": "psytrance",
+   "url": [
+    "https://trance.out.airtime.pro/trance_a",
+    "http://trance.out.airtime.pro:8000/trance_a"
+   ],
+   "sito": "https://radiozora.fm/",
+   "paese": "HU",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_record_goa",
+   "nome": "Radio Record · Goa/Psy",
+   "genere": "psytrance",
+   "url": [
+    "https://radiorecord.hostingradio.ru/goa96.aacp"
+   ],
+   "sito": "https://www.radiorecord.ru/",
+   "paese": "RU",
+   "kbps": 0,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_anima_goa",
+   "nome": "Anima Amoris · Goa Psy Trance",
+   "genere": "psytrance",
+   "url": [
+    "https://amoris.sknt.ru/goa"
+   ],
+   "sito": "http://anima.sknt.ru/",
+   "paese": "RU",
+   "kbps": 160,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_psystream",
+   "nome": "PsyStream",
+   "genere": "psytrance",
+   "url": [
+    "https://radio.psymusic.co.uk/listen/psystream/radio1_192k.mp3",
+    "https://radio.psymusic.co.uk/listen/psystream/hifi.mp3"
+   ],
+   "sito": "https://psymusic.co.uk/",
+   "paese": "GB",
+   "kbps": 192,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_goanight",
+   "nome": "Goanight",
+   "genere": "psytrance",
+   "url": [
+    "https://goanight.stream.laut.fm/goanight"
+   ],
+   "sito": "http://www.goanight.net/",
+   "paese": "DE",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_babaganousha",
+   "nome": "Babaganousha Radio",
+   "genere": "psytrance",
+   "url": [
+    "https://babacast.ddns.net/listen/babaazu/baba-radio.mp3"
+   ],
+   "sito": "https://babaganousha.net/",
+   "paese": "DE",
+   "kbps": 96,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_hirschmilch_psy",
+   "nome": "Hirschmilch · Psytrance",
+   "genere": "psytrance",
+   "url": [
+    "https://hirschmilch.de:7001/psytrance.mp3",
+    "http://xfer.hirschmilch.de:8000/psytrance.mp3"
+   ],
+   "sito": "https://hirschmilch.de/",
+   "paese": "DE",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_dmtfm",
+   "nome": "DMT-FM",
+   "genere": "psytrance",
+   "url": [
+    "https://dc1.serverse.com/proxy/ywycfrxn/live"
+   ],
+   "sito": "https://dmt-fm.com/",
+   "paese": "ES",
+   "kbps": 320,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_partyvibe_psy",
+   "nome": "Party Vibe · Psytrance",
+   "genere": "psytrance",
+   "url": [
+    "http://94.130.242.5:8010/stream"
+   ],
+   "sito": "https://www.partyvibe.com/",
+   "paese": "GB",
+   "kbps": 320,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_psybrazil",
+   "nome": "Psybrazil",
+   "genere": "psytrance",
+   "url": [
+    "https://radio.psybrazil.com.br/psybr"
+   ],
+   "sito": "https://psybrazil.com.br/",
+   "paese": "BR",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_psybrazil_prog",
+   "nome": "Psybrazil · Progressive",
+   "genere": "psytrance",
+   "url": [
+    "https://radio.psybrazil.com.br/progressive"
+   ],
+   "sito": "https://psybrazil.com.br/",
+   "paese": "BR",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_psybrazil_lowbpm",
+   "nome": "Psybrazil · Low BPM",
+   "genere": "psytrance",
+   "url": [
+    "https://radio.psybrazil.com.br/lowbpm"
+   ],
+   "sito": "https://psybrazil.com.br/",
+   "paese": "BR",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_toksyna_psy",
+   "nome": "Toksyna FM · PsyTrance",
+   "genere": "psytrance",
+   "url": [
+    "http://s01.toksyna.fm:8030/"
+   ],
+   "sito": "http://toksyna.fm/",
+   "paese": "PL",
+   "kbps": 128,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_goaworld",
+   "nome": "GoA World",
+   "genere": "psytrance",
+   "url": [
+    "https://a11.asurahosting.com:8350/radio.mp3"
+   ],
+   "sito": "https://www.goa.world/",
+   "paese": "DE",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_psytravel",
+   "nome": "Psychedelic Travel Radio",
+   "genere": "psytrance",
+   "url": [
+    "https://e20.yesstreaming.net:6148/stream"
+   ],
+   "sito": "",
+   "paese": "RS",
+   "kbps": 0,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_nosystem_radium",
+   "nome": "NoSystem · Radium",
+   "genere": "psytrance",
+   "url": [
+    "http://nosystem.giize.com:2086/psyradium"
+   ],
+   "sito": "http://nosystem.giize.com/",
+   "paese": "",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_psytrancelicious",
+   "nome": "laut.fm Psytrancelicious",
+   "genere": "psytrance",
+   "url": [
+    "https://stream.laut.fm/psytrancelicious"
+   ],
+   "sito": "https://laut.fm/psytrancelicious",
+   "paese": "CH",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_darkpsy",
+   "nome": "Radio Caprice · Dark Psy",
+   "genere": "darkpsy",
+   "url": [
+    "http://79.111.119.111:8000/darkpsytrance"
+   ],
+   "sito": "http://radcap.ru/",
+   "paese": "RU",
+   "kbps": 320,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_forest",
+   "nome": "Radio Caprice · Forest Psytrance",
+   "genere": "darkpsy",
+   "url": [
+    "http://213.141.131.10:8000/forestpsytrance",
+    "http://213.141.131.10:8004/forestpsytrance"
+   ],
+   "sito": "http://radcap.ru/forestpsytrance.html",
+   "paese": "RU",
+   "kbps": 348,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_suomi",
+   "nome": "Radio Caprice · Suomisaundi",
+   "genere": "darkpsy",
+   "url": [
+    "http://79.120.77.11:8000/suomisaundi",
+    "http://79.120.77.11:8004/suomisaundi"
+   ],
+   "sito": "http://radcap.ru/",
+   "paese": "RU",
+   "kbps": 320,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_darkspy",
+   "nome": "Psychedelic Goa Trance Pro Darkpsy",
+   "genere": "darkpsy",
+   "url": [
+    "https://psychedelicgoatranceprodarkspy.stream.laut.fm/psychedelic_goa_trance_pro_darkspy"
+   ],
+   "sito": "https://laut.fm/",
+   "paese": "DE",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_1fm_amsterdam",
+   "nome": "1.FM Amsterdam Trance",
+   "genere": "trance",
+   "url": [
+    "https://strm112.1.fm/atr_mobile_mp3",
+    "http://strm112.1.fm/atr_mobile_mp3"
+   ],
+   "sito": "https://www.1.fm/",
+   "paese": "CH",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_1fm_trance",
+   "nome": "1.FM Absolute Trance",
+   "genere": "trance",
+   "url": [
+    "https://strm112.1.fm/trance_mobile_mp3",
+    "http://strm112.1.fm/trance_mobile_mp3"
+   ],
+   "sito": "https://www.1.fm/",
+   "paese": "CH",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_record_trancehouse",
+   "nome": "Radio Record · Trancehouse",
+   "genere": "trance",
+   "url": [
+    "https://radiorecord.hostingradio.ru/trancehouse96.aacp"
+   ],
+   "sito": "https://www.radiorecord.ru/",
+   "paese": "RU",
+   "kbps": 0,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_sunshine_trance",
+   "nome": "Sunshine Live · Trance",
+   "genere": "trance",
+   "url": [
+    "https://stream.sunshine-live.de/trance/mp3-192/stream.sunshine-live.de/"
+   ],
+   "sito": "https://www.sunshine-live.de/",
+   "paese": "DE",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_progressiveua",
+   "nome": "Jam · Progressive",
+   "genere": "trance",
+   "url": [
+    "https://jam5.uk/listen/progressiveua/radio.mp3",
+    "http://92.5.38.24:8000/radio.mp3"
+   ],
+   "sito": "https://jam5.uk/",
+   "paese": "UA",
+   "kbps": 320,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_mixlive_prog",
+   "nome": "MixLive · Progressive & Tech-house",
+   "genere": "trance",
+   "url": [
+    "https://strw3.openstream.co/939"
+   ],
+   "sito": "https://mixlive.net/",
+   "paese": "IE",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_paradise_hypnotic",
+   "nome": "Paradisehunter · Hypnotic Trance",
+   "genere": "trance",
+   "url": [
+    "https://radio.paradisehunter.de/listen/hypnotic_trance/radio.mp3"
+   ],
+   "sito": "https://paradisehunter.de/",
+   "paese": "DE",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_vocaltrance",
+   "nome": "Radio Caprice · Vocal Trance",
+   "genere": "trance",
+   "url": [
+    "http://79.120.39.202:9031/;"
+   ],
+   "sito": "http://radcap.ru/",
+   "paese": "RU",
+   "kbps": 0,
+   "formato": "",
+   "titoli": true
+  },
+  {
+   "id": "g_joint_trance",
+   "nome": "#joint radio · Beat Trance",
+   "genere": "trance",
+   "url": [
+    "https://jointil.com/stream-beat"
+   ],
+   "sito": "https://www.jointil.com/",
+   "paese": "IL",
+   "kbps": 320,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_ganorium",
+   "nome": "GANORIUM Radio",
+   "genere": "trance",
+   "url": [
+    "http://stream.ganorium.com/"
+   ],
+   "sito": "https://www.ganorium.com/",
+   "paese": "DE",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_sunshine_techno",
+   "nome": "Sunshine Live · Techno",
+   "genere": "techno",
+   "url": [
+    "https://stream.sunshine-live.de/techno/mp3-192/stream.sunshine-live.de/",
+    "http://stream.sunshine-live.de/techno/mp3-192/stream.sunshine-live.de/"
+   ],
+   "sito": "https://www.sunshine-live.de/",
+   "paese": "DE",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_sunshine_melodic",
+   "nome": "Sunshine Live · Melodic Techno",
+   "genere": "techno",
+   "url": [
+    "https://stream.sunshine-live.de/melodic-techno/mp3-128/stream.sunshine-live.de/"
+   ],
+   "sito": "https://www.sunshine-live.de/",
+   "paese": "DE",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_sunshine_bunker",
+   "nome": "Sunshine Live · Bunker",
+   "genere": "techno",
+   "url": [
+    "http://stream.sunshine-live.de/amsterdam/mp3-192/stream.sunshine-live.de/"
+   ],
+   "sito": "https://www.sunshine-live.de/",
+   "paese": "DE",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_dubtechno",
+   "nome": "Radio Caprice · Dub Techno",
+   "genere": "techno",
+   "url": [
+    "http://79.120.39.202:8000/dubtechno"
+   ],
+   "sito": "http://radcap.ru/",
+   "paese": "RU",
+   "kbps": 320,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_darktechno",
+   "nome": "Radio Caprice · Dark Techno",
+   "genere": "techno",
+   "url": [
+    "http://79.111.14.76:9139/"
+   ],
+   "sito": "http://radcap.ru/",
+   "paese": "RU",
+   "kbps": 0,
+   "formato": "",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_minimal",
+   "nome": "Radio Caprice · Minimal Tech House",
+   "genere": "techno",
+   "url": [
+    "http://79.111.119.111:8004/mintechhouse"
+   ],
+   "sito": "http://radcap.ru/",
+   "paese": "RU",
+   "kbps": 320,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_record_techno",
+   "nome": "Radio Record · Techno",
+   "genere": "techno",
+   "url": [
+    "https://radiorecord.hostingradio.ru/techno96.aacp"
+   ],
+   "sito": "https://www.radiorecord.ru/",
+   "paese": "RU",
+   "kbps": 0,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_record_minimal",
+   "nome": "Radio Record · Minimal",
+   "genere": "techno",
+   "url": [
+    "https://radiorecord.hostingradio.ru/mini96.aacp"
+   ],
+   "sito": "https://www.radiorecord.ru/",
+   "paese": "RU",
+   "kbps": 0,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_1fm_deeptech",
+   "nome": "1.FM Deep Techno & Deep House",
+   "genere": "techno",
+   "url": [
+    "https://strm112.1.fm/deeptech_mobile_mp3",
+    "http://strm112.1.fm/deeptech_mobile_mp3"
+   ],
+   "sito": "https://www.1.fm/",
+   "paese": "CH",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_uzic_techno",
+   "nome": "UZIC · Techno Minimal",
+   "genere": "techno",
+   "url": [
+    "https://uzic.ice.infomaniak.ch/uzic-128.aac"
+   ],
+   "sito": "https://uzic.ch/",
+   "paese": "CH",
+   "kbps": 128,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_bassdrive",
+   "nome": "Bassdrive",
+   "genere": "dnb",
+   "url": [
+    "https://ice.bassdrive.net/stream",
+    "http://chi2.bassdrive.net/"
+   ],
+   "sito": "https://bassdrive.com/",
+   "paese": "US",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_dnbradio",
+   "nome": "DnBRadio",
+   "genere": "dnb",
+   "url": [
+    "https://azura.drmnbss.org/listen/dnbradio/radio.mp3",
+    "https://fw.dnbradio.com/dnbradio_main.mp3"
+   ],
+   "sito": "https://dnbradio.com/",
+   "paese": "US",
+   "kbps": 320,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_plush_dnb",
+   "nome": "Plush Recordings · Deep DnB",
+   "genere": "dnb",
+   "url": [
+    "https://azura.drmnbss.org/listen/plushrecs/radio.mp3"
+   ],
+   "sito": "https://dnbradio.com/",
+   "paese": "US",
+   "kbps": 320,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_liquid_dnb",
+   "nome": "Liquid DnB",
+   "genere": "dnb",
+   "url": [
+    "https://antares.dribbcast.com/proxy/dave1/stream/"
+   ],
+   "sito": "https://liquid-dnb.com/",
+   "paese": "GB",
+   "kbps": 128,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_dnb",
+   "nome": "Radio Caprice · Drum 'n' Bass",
+   "genere": "dnb",
+   "url": [
+    "http://79.111.14.76:8000/drumbass"
+   ],
+   "sito": "http://radcap.ru/",
+   "paese": "RU",
+   "kbps": 320,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_liquid",
+   "nome": "Radio Caprice · Liquid Funk",
+   "genere": "dnb",
+   "url": [
+    "http://79.111.119.111:8000/liquidfunk"
+   ],
+   "sito": "http://radcap.ru/",
+   "paese": "RU",
+   "kbps": 320,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_neuro",
+   "nome": "Radio Caprice · Neurofunk",
+   "genere": "dnb",
+   "url": [
+    "http://79.111.119.111:8004/neurofunk"
+   ],
+   "sito": "http://radcap.ru/",
+   "paese": "RU",
+   "kbps": 320,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_record_liquid",
+   "nome": "Radio Record · Liquid Funk",
+   "genere": "dnb",
+   "url": [
+    "https://radiorecord.hostingradio.ru/liquidfunk96.aacp"
+   ],
+   "sito": "https://www.radiorecord.ru/",
+   "paese": "RU",
+   "kbps": 0,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_record_neuro",
+   "nome": "Radio Record · Neurofunk",
+   "genere": "dnb",
+   "url": [
+    "https://radiorecord.hostingradio.ru/neurofunk96.aacp"
+   ],
+   "sito": "https://www.radiorecord.ru/",
+   "paese": "RU",
+   "kbps": 0,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_sunshine_dnb",
+   "nome": "Sunshine Live · Drum 'n' Bass",
+   "genere": "dnb",
+   "url": [
+    "https://stream.sunshine-live.de/dnb/mp3-192/stream.sunshine-live.de/",
+    "http://stream.sunshine-live.de/dnb/mp3-192/stream.sunshine-live.de/"
+   ],
+   "sito": "https://www.sunshine-live.de/",
+   "paese": "DE",
+   "kbps": 192,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_breakingbass",
+   "nome": "Breaking Bass Air",
+   "genere": "dnb",
+   "url": [
+    "https://aircast.breaking-bass.ru:8443/air"
+   ],
+   "sito": "https://breaking-bass.ru/",
+   "paese": "RU",
+   "kbps": 320,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_afterhours",
+   "nome": "After Hours · Melodic House & DnB",
+   "genere": "dnb",
+   "url": [
+    "https://r.bgp.rodeo/listen/after_hours/radio.mp3"
+   ],
+   "sito": "https://r.bgp.rodeo/",
+   "paese": "NL",
+   "kbps": 320,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_1fm_deephouse",
+   "nome": "1.FM Deep House",
+   "genere": "house",
+   "url": [
+    "https://strm112.1.fm/deephouse_mobile_mp3",
+    "http://strm112.1.fm/deephouse_mobile_mp3"
+   ],
+   "sito": "https://www.1.fm/",
+   "paese": "CH",
+   "kbps": 256,
+   "formato": "MP3",
+   "titoli": true
+  },
+  {
+   "id": "g_record_chillhouse",
+   "nome": "Radio Record · Chill House",
+   "genere": "house",
+   "url": [
+    "https://radiorecord.hostingradio.ru/chillhouse96.aacp"
+   ],
+   "sito": "https://www.radiorecord.ru/",
+   "paese": "RU",
+   "kbps": 0,
+   "formato": "AAC",
+   "titoli": true
+  },
+  {
+   "id": "g_caprice_futuregarage",
+   "nome": "Radio Caprice · Future Garage / Chillstep",
+   "genere": "house",
+   "url": [
+    "http://79.120.39.202:8002/futuregarage"
+   ],
+   "sito": "http://radcap.ru/",
+   "paese": "RU",
+   "kbps": 48,
+   "formato": "AAC",
+   "titoli": true
+  }
+ ]
+}

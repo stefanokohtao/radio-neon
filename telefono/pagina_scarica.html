@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Radio Neon</title>
+<style>
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse 80% 50% at 50% 0%,#2a0f5c,transparent 70%),#05041a;color:#e6e4ff;font:17px/1.55 system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:40px 18px}
+h1{font:900 italic 38px/1.05 system-ui,sans-serif;letter-spacing:.08em;margin:0 0 10px;background:linear-gradient(90deg,#22f0ff,#8b5cff,#ff2bd6);-webkit-background-clip:text;background-clip:text;color:transparent}
+a.tasto{text-decoration:none;text-align:center;display:block;width:100%;margin:24px 0 10px;padding:18px;border:0;border-radius:16px;font:800 20px system-ui,sans-serif;color:#fff;background:linear-gradient(90deg,#c21fae,#7a3cff);box-shadow:0 0 0 2px #ff2bd6,0 0 30px rgba(255,43,214,.5)}
+a.tasto[aria-disabled=true]{opacity:.5;pointer-events:none}
+#esito{min-height:1.5em;color:#ffe14d;font-weight:600}li{margin:0 0 10px}p{color:#a9a5d8}
+</style></head><body><main>
+<h1>RADIO//NEON</h1><p>L'app Radio Neon per il telefono Android.</p>
+<a id="b" class="tasto" href="#" aria-disabled="true">Preparo l'app…</a><div id="esito"></div>
+<ol><li>Tocca <b>Scarica l'app</b>: Chrome scarica <b>radio-neon.apk</b> (se chiede conferma, tocca <b>Scarica</b>).</li>
+<li>Tocca <b>Apri</b> nell'avviso in basso (oppure ⋮ › Download › radio-neon.apk).</li>
+<li>Tocca <b>Installa</b>. Se Android chiede il permesso per Chrome o avvisa che l'app non viene dal Play Store, consenti e tocca <b>Installa comunque</b>.</li></ol>
+</main><script>
+{
+  // l'app si prepara appena si apre la pagina; poi il pulsante è un link vero al file, toccato direttamente da chi scarica
+  const b = document.getElementById('b'), e = document.getElementById('esito');
+  fetch('app.txt', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(t => {
+    const s = atob(t.trim()), u = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    b.href = URL.createObjectURL(new Blob([u], { type: 'application/vnd.android.package-archive' }));
+    b.download = 'radio-neon.apk';
+    b.textContent = 'Scarica l\'app (0,7 MB)';
+    b.removeAttribute('aria-disabled');
+    b.addEventListener('click', () => { e.textContent = 'Scaricamento partito: guarda l\'avviso di Chrome in basso e tocca Apri.'; });
+  }).catch(() => { b.textContent = 'Non riesco a preparare l\'app'; e.textContent = 'Controlla la connessione e ricarica la pagina.'; });
+}
+</script></body></html>

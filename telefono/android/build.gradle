@@ -1,0 +1,8 @@
+// Radio Neon per il telefono (Android): niente librerie esterne, solo Android.
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:8.9.1' }
+}
+allprojects {
+    repositories { google(); mavenCentral() }
+}

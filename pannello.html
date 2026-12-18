@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radio Neon · pannello sulla scrivania</title>
+<style>
+/* La radio sulla scrivania: una barretta a tendina (236×44) che si apre in un piccolo lettore (340×560).
+   Non suona niente da sola: comanda la radio vera (radio.html) attraverso l'app, che le passa stato, spettro ed elenco.
+   I colori sono quelli del tema scelto nella radio (arrivano con l'elenco). */
+:root {
+  --fondo-c: 5 4 26; --scuro-c: 2 1 16; --pann-c: 11 8 48; --pann2-c: 18 13 58;
+  --ciano-c: 34 240 255; --magenta-c: 255 43 214; --viola-c: 139 92 255; --lime-c: 163 255 60; --giallo-c: 255 225 77; --rosso-c: 255 77 109;
+  --testo: #e6e4ff; --tenue: #8d89c4; --chiaro: #c5b5ff; --spento: #3a3566; --pann-a: .93;
+  --ciano: rgb(var(--ciano-c)); --magenta: rgb(var(--magenta-c)); --viola: rgb(var(--viola-c));
+  --lime: rgb(var(--lime-c)); --giallo: rgb(var(--giallo-c)); --rosso: rgb(var(--rosso-c));
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: transparent; overflow: hidden; color: var(--testo); cursor: default;
+  font: 12px/1.3 -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; -webkit-user-select: none; user-select: none; }
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+
+#cassa { position: absolute; inset: 0; border-radius: 13px; overflow: hidden; border: 1px solid rgb(var(--viola-c) / .5);
+  background:
+    radial-gradient(120% 70% at 100% 0%, rgb(var(--magenta-c) / .2), transparent 62%),
+    radial-gradient(100% 60% at 0% 100%, rgb(var(--ciano-c) / .14), transparent 62%),
+    linear-gradient(180deg, rgb(var(--pann2-c) / var(--pann-a)), rgb(var(--pann-c) / var(--pann-a)) 40%, rgb(var(--fondo-c) / .96));
+  box-shadow: inset 0 0 26px rgb(var(--viola-c) / .2); display: flex; flex-direction: column; }
+#cassa::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 3;
+  background: linear-gradient(90deg, var(--ciano), var(--magenta)); box-shadow: 0 0 10px rgb(var(--magenta-c) / .8); }
+#cassa::after { /* griglia al neon in fondo, come nella radio grande */
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .3; z-index: 0;
+  background-image: linear-gradient(rgb(var(--viola-c) / .14) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--viola-c) / .14) 1px, transparent 1px);
+  background-size: 28px 28px; -webkit-mask-image: linear-gradient(180deg, transparent 30%, #000 100%); }
+#cassa > * { position: relative; z-index: 1; }
+
+/* ---------- intestazione = barretta ---------- */
+header { height: 44px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 12px; }
+#onde { width: 20px; height: 18px; flex: none; display: flex; align-items: flex-end; gap: 2px; }
+#onde i { flex: 1; height: 4px; border-radius: 1px; background: var(--ciano); box-shadow: 0 0 6px rgb(var(--ciano-c) / .8); transform-origin: bottom; }
+#onde i:nth-child(2n) { background: var(--magenta); box-shadow: 0 0 6px rgb(var(--magenta-c) / .8); }
+body.suona #onde i { height: 16px; animation: onda 1s ease-in-out infinite alternate; }
+body.suona #onde i:nth-child(1) { animation-duration: .62s; } body.suona #onde i:nth-child(2) { animation-duration: .9s; animation-delay: -.3s; }
+body.suona #onde i:nth-child(3) { animation-duration: .5s; animation-delay: -.2s; } body.suona #onde i:nth-child(4) { animation-duration: .78s; animation-delay: -.5s; }
+@keyframes onda { from { transform: scaleY(.22); } to { transform: scaleY(1); } }
+#titoli { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.marca { font-family: var(--mono); font-weight: 800; font-style: italic; font-size: 13px; letter-spacing: .14em; color: var(--ciano); text-shadow: 0 0 10px rgb(var(--ciano-c) / .7); }
+.marca b { color: var(--viola); font-weight: 800; } .marca em { color: var(--magenta); text-shadow: 0 0 10px rgb(var(--magenta-c) / .7); }
+#nomeBar { font-weight: 700; font-size: 12px; letter-spacing: .02em; color: var(--testo); }
+body.suona #nomeBar { text-shadow: 0 0 9px rgb(var(--ciano-c) / .55); }
+.tasto { width: 26px; height: 26px; flex: none; border-radius: 8px; border: 1px solid rgb(var(--viola-c) / .45); background: rgb(var(--viola-c) / .1);
+  color: var(--chiaro); display: flex; align-items: center; justify-content: center; transition: border-color .15s, background .15s, color .15s; }
+.tasto:hover { border-color: var(--ciano); color: #fff; background: rgb(var(--ciano-c) / .16); }
+.tasto svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tasto .pieno { fill: currentColor; stroke: none; }
+#suonaBar { border-color: rgb(var(--magenta-c) / .7); color: var(--magenta); }
+body.suona #suonaBar { color: var(--lime); border-color: rgb(var(--lime-c) / .7); }
+#puntina.acceso { color: var(--giallo); border-color: var(--giallo); background: rgb(var(--giallo-c) / .16); box-shadow: 0 0 10px rgb(var(--giallo-c) / .45); }
+#spegni.sicuro { color: #fff; border-color: var(--rosso); background: rgb(var(--rosso-c) / .5); }
+#tendina svg { transition: transform .35s; }
+body.chiusa #tendina svg { transform: rotate(180deg); }
+body.chiusa .soloAperta, body:not(.chiusa) .soloChiusa { display: none; }
+body.chiusa main { display: none; }
+
+/* ---------- schermo ---------- */
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#schermo { margin: 2px 12px 0; padding: 11px 11px 8px; border-radius: 12px; position: relative; overflow: hidden;
+  background: linear-gradient(180deg, rgb(var(--scuro-c) / .92), rgb(var(--fondo-c) / .92)); border: 1px solid rgb(var(--ciano-c) / .3);
+  box-shadow: inset 0 0 24px rgb(var(--ciano-c) / .1), 0 0 16px rgb(var(--ciano-c) / .12); }
+#schermo::after { content: ""; position: absolute; inset: 0; pointer-events: none;   /* righe da vecchio schermo */
+  background: repeating-linear-gradient(180deg, transparent 0 2px, rgb(0 0 0 / .16) 2px 3px); }
+#sopra { display: flex; gap: 11px; align-items: center; }
+#copertina { width: 58px; height: 58px; flex: none; border-radius: 11px; display: flex; align-items: center; justify-content: center; --tinta: var(--magenta); --spinta: 0;
+  background: radial-gradient(circle at 50% 45%, var(--tinta), rgb(var(--scuro-c)) 78%); border: 1px solid rgb(255 255 255 / .14);
+  box-shadow: 0 0 calc(10px + 16px * var(--spinta)) var(--tinta); transform: scale(calc(1 + .05 * var(--spinta))); }
+#sigla { font-weight: 900; font-size: 22px; color: #fff; text-shadow: 0 2px 8px rgb(0 0 0 / .6); letter-spacing: .02em; }
+#testi { flex: 1; min-width: 0; }
+#riga1 { display: flex; justify-content: space-between; align-items: baseline; }
+#stato { font-family: var(--mono); font-weight: 700; font-size: 10px; letter-spacing: .16em; color: var(--tenue); }
+#stato.on { color: var(--lime); text-shadow: 0 0 8px rgb(var(--lime-c) / .7); }
+#stato.attesa { color: var(--giallo); animation: lampo .7s infinite; }
+#stato.errore { color: var(--rosso); }
+@keyframes lampo { 50% { opacity: .35; } }
+#tempo { font-family: var(--mono); font-weight: 700; font-size: 17px; color: var(--ciano); text-shadow: 0 0 10px rgb(var(--ciano-c) / .75); letter-spacing: .04em; }
+.scorre { overflow: hidden; white-space: nowrap; }
+.scorre span { display: inline-block; }
+.scorre.lunga span { animation: scorri var(--durata, 10s) ease-in-out infinite alternate; }
+@keyframes scorri { 0%, 12% { transform: translateX(0); } 88%, 100% { transform: translateX(var(--via, -40px)); } }
+#nome { font-weight: 800; font-size: 15px; letter-spacing: .05em; text-transform: uppercase; color: #fff; text-shadow: 0 0 12px rgb(var(--ciano-c) / .55); }
+#brano { font-family: var(--mono); font-size: 11px; color: var(--giallo); }
+#spettro { display: block; width: 100%; height: 56px; margin-top: 9px; }
+
+/* ---------- comandi ---------- */
+#comandi { display: flex; align-items: center; gap: 7px; padding: 11px 12px 3px; }
+.cmd { width: 38px; height: 36px; border-radius: 10px; border: 1px solid rgb(var(--viola-c) / .5); background: rgb(var(--viola-c) / .12);
+  color: var(--chiaro); display: flex; align-items: center; justify-content: center; transition: all .15s; }
+.cmd svg { width: 15px; height: 15px; fill: currentColor; }
+.cmd:hover { border-color: var(--ciano); color: #fff; box-shadow: 0 0 12px rgb(var(--ciano-c) / .35); }
+.cmd:active { transform: translateY(1px); }
+#suona { width: 54px; border-color: var(--magenta); color: #fff; background: rgb(var(--magenta-c) / .22); box-shadow: 0 0 14px rgb(var(--magenta-c) / .4); }
+body.suona #suona { border-color: var(--lime); background: rgb(var(--lime-c) / .16); box-shadow: 0 0 14px rgb(var(--lime-c) / .35); }
+#stella { font-size: 17px; line-height: 1; } #stella.si { color: var(--giallo); border-color: rgb(var(--giallo-c) / .7); text-shadow: 0 0 10px rgb(var(--giallo-c) / .7); }
+.spazio { flex: 1; }
+#vol { display: flex; align-items: center; gap: 9px; padding: 7px 14px 8px; font-family: var(--mono); font-weight: 700; font-size: 10px; letter-spacing: .16em; color: var(--tenue); }
+#vol output { width: 22px; text-align: right; color: var(--ciano); letter-spacing: 0; font-size: 11px; }
+input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 16px; background: none; --p: 80%; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--ciano) var(--p), var(--spento) var(--p)); box-shadow: 0 0 8px rgb(var(--ciano-c) / .3); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--magenta); box-shadow: 0 0 10px var(--magenta); }
+
+/* ---------- elenco ---------- */
+#filtri { display: flex; gap: 5px; padding: 2px 12px 7px; overflow-x: auto; flex: none; scrollbar-width: none; }
+#filtri::-webkit-scrollbar { display: none; }
+.filtro { flex: none; height: 22px; padding: 0 9px; border-radius: 11px; border: 1px solid rgb(var(--viola-c) / .4); color: var(--chiaro); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.filtro i { font-style: normal; opacity: .55; margin-left: 4px; font-size: 10px; }
+.filtro.attivo { color: #fff; border-color: var(--ciano); background: rgb(var(--ciano-c) / .2); box-shadow: 0 0 9px rgb(var(--ciano-c) / .35); }
+#lista { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 8px 12px; scrollbar-width: thin; scrollbar-color: rgb(var(--viola-c) / .5) transparent; }
+#lista::-webkit-scrollbar { width: 6px; } #lista::-webkit-scrollbar-thumb { background: rgb(var(--viola-c) / .5); border-radius: 3px; }
+.riga { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 4px 0 8px; border-radius: 9px; border: 1px solid transparent; }
+.riga:hover { background: rgb(var(--viola-c) / .1); }
+.riga.attivo { border-color: rgb(var(--magenta-c) / .7); background: rgb(var(--magenta-c) / .14); box-shadow: inset 3px 0 0 var(--magenta); }
+.riga > i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--t, var(--magenta)); box-shadow: 0 0 7px var(--t, var(--magenta)); }
+.riga > div { flex: 1; min-width: 0; }
+.riga b { display: block; font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.riga small { display: block; font-size: 10.5px; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.riga button { width: 26px; height: 26px; flex: none; font-size: 14px; color: var(--spento); border-radius: 7px; }
+.riga button.si { color: var(--giallo); text-shadow: 0 0 8px rgb(var(--giallo-c) / .6); }
+.riga button:hover { color: var(--giallo); }
+.nota { margin: 4px 6px 8px 0; padding: 8px 10px; border-radius: 9px; font-size: 11px; line-height: 1.4; color: var(--chiaro);
+  border: 1px dashed rgb(var(--viola-c) / .5); background: rgb(var(--viola-c) / .08); }
+
+/* =================== NEON 2 (16/12/2026): lo stesso neon di sempre, più curato e più vivo, come nella radio grande.
+   Le misure dell'intestazione non cambiano (l'app ci conta per trascinare il pannello). */
+#cassa { border-radius: 14px; border-color: rgb(var(--viola-c) / .55); box-shadow: inset 0 0 30px rgb(var(--viola-c) / .24), inset 0 1px 0 rgb(255 255 255 / .08); }
+body:not(.chiusa) #cassa > main::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 6px; height: 16px; pointer-events: none; opacity: .8; z-index: 2;   /* gli angoli segnati */
+  background: linear-gradient(var(--ciano), var(--ciano)) 0 100% / 15px 1.5px no-repeat, linear-gradient(var(--ciano), var(--ciano)) 0 100% / 1.5px 15px no-repeat,
+    linear-gradient(var(--magenta), var(--magenta)) 100% 100% / 15px 1.5px no-repeat, linear-gradient(var(--magenta), var(--magenta)) 100% 100% / 1.5px 15px no-repeat; }
+.marca { font-size: 13.5px; }
+.tasto { border-radius: 9px; background: linear-gradient(180deg, rgb(var(--viola-c) / .24), rgb(var(--scuro-c) / .5)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .1); }
+body.suona #suonaBar { box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 0 10px rgb(var(--lime-c) / .4); }
+
+#schermo { border-radius: 14px; --spinta: 0; padding: 12px 12px 8px;
+  box-shadow: inset 0 0 26px rgb(var(--ciano-c) / .1), 0 0 calc(12px + 16px * var(--spinta)) rgb(var(--ciano-c) / calc(.12 + .22 * var(--spinta))); }
+#sopra { gap: 15px; padding-left: 4px; }
+#copertina { width: 56px; height: 56px; border-radius: 50%; border: 0; position: relative; transform: none; --spinta: inherit;
+  box-shadow: 0 0 0 2px rgb(var(--scuro-c)), 0 0 0 3.5px var(--tinta), 0 0 calc(10px + 18px * var(--spinta)) var(--tinta); }
+#copertina::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; pointer-events: none;   /* la corona di tacche: si allarga con i bassi */
+  background: repeating-conic-gradient(var(--tinta) 0 3deg, transparent 3deg 9deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+  opacity: calc(.3 + .7 * var(--spinta)); transform: scale(calc(1 + .1 * var(--spinta))); }
+#sigla { font-size: 19px; }
+#tempo { padding: 1px 7px; border-radius: 7px; background: rgb(var(--scuro-c) / .6); border: 1px solid rgb(var(--ciano-c) / .28); }
+#spettro { height: 54px; }
+
+#comandi { gap: 8px; padding: 11px 14px 3px; }
+.cmd { width: 39px; height: 37px; border-radius: 11px; background: linear-gradient(180deg, rgb(var(--viola-c) / .24), rgb(var(--scuro-c) / .55)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 3px 10px rgb(0 0 0 / .4); }
+#suona, body.suona #suona { width: 46px; height: 46px; border-radius: 50%; border: 0; position: relative; margin: 0 4px; color: #fff;
+  background: radial-gradient(circle at 50% 30%, rgb(var(--magenta-c) / .6), rgb(var(--viola-c) / .38) 62%, rgb(var(--scuro-c)));
+  box-shadow: 0 0 0 1.5px var(--magenta), 0 0 18px rgb(var(--magenta-c) / .5), inset 0 1px 0 rgb(255 255 255 / .3); }
+body.suona #suona { background: radial-gradient(circle at 50% 30%, rgb(var(--lime-c) / .5), rgb(var(--ciano-c) / .25) 62%, rgb(var(--scuro-c))); box-shadow: 0 0 0 1.5px var(--lime), 0 0 18px rgb(var(--lime-c) / .45), inset 0 1px 0 rgb(255 255 255 / .3); }
+#suona::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; opacity: 0; transition: opacity .4s;   /* la cometa che gira mentre suona */
+  background: conic-gradient(transparent 0 52%, rgb(var(--ciano-c) / .5) 70%, var(--ciano) 84%, #fff 88%, transparent 89%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
+body.suona #suona::before { opacity: 1; animation: gira 2.6s linear infinite; }
+@keyframes gira { to { transform: rotate(1turn); } }
+#vol { padding: 8px 16px 9px; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
+  background: linear-gradient(90deg, var(--ciano) var(--p), transparent var(--p)), repeating-linear-gradient(90deg, rgb(255 255 255 / .22) 0 1px, rgb(255 255 255 / .07) 1px 10%); }
+input[type=range]::-webkit-slider-thumb { width: 10px; height: 18px; margin-top: -6px; border-radius: 5px; border: 0; background: #fff;
+  box-shadow: 0 0 0 1.5px var(--magenta), 0 0 10px var(--magenta), 0 0 20px rgb(var(--magenta-c) / .5); }
+
+#filtri { gap: 6px; padding: 2px 14px 8px; }
+.filtro { height: 23px; padding: 0 10px; border-radius: 12px; background: rgb(var(--viola-c) / .08); }
+.filtro.attivo { background: linear-gradient(90deg, rgb(var(--ciano-c) / .25), rgb(var(--magenta-c) / .25)); box-shadow: 0 0 10px rgb(var(--ciano-c) / .4); }
+#lista { padding: 0 6px 10px 12px; }
+.riga { height: 39px; border-radius: 10px; margin-bottom: 2px; transition: background .15s, transform .15s; }
+.riga:hover { transform: translateX(3px); background: rgb(var(--ciano-c) / .07); border-color: rgb(var(--ciano-c) / .2); }
+.riga.attivo { background: linear-gradient(90deg, rgb(var(--magenta-c) / .22), rgb(var(--viola-c) / .08)); box-shadow: 0 0 14px rgb(var(--magenta-c) / .25), inset 3px 0 0 var(--magenta); }
+body.suona .riga.attivo > i { animation: battito 1s ease-in-out infinite; }
+@keyframes battito { 50% { transform: scale(1.7); box-shadow: 0 0 12px 2px var(--t, var(--magenta)); } }
+body.prova *, body.prova *::before, body.prova *::after { transition: none !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body class="chiusa">
+<div id="cassa">
+  <header>
+    <div id="onde" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div id="titoli" title="Trascina per spostare · doppio clic: apre e chiude">
+      <span class="marca soloAperta">RADIO<b>//</b><em>NEON</em></span>
+      <span id="nomeBar" class="soloChiusa">Radio Neon</span>
+    </div>
+    <button class="tasto soloChiusa" id="suonaBar" title="Suona o ferma la radio"><svg viewBox="0 0 24 24"><path class="pieno" d="M7 4v16l13-8z"/></svg></button>
+    <button class="tasto soloAperta" id="puntina" title="Primo piano: resta davanti a tutte le finestre. Spenta: sta sulla scrivania, sotto le finestre"><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 3.5 3.5h-11L10 9zM12 12.5V21"/></svg></button>
+    <button class="tasto soloAperta" id="grande" title="Apri la radio grande (equalizzatore, visual, colori)"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+    <button class="tasto soloAperta" id="spegni" title="Spegni la radio (due tocchi). Per riaccenderla: icona Radio Neon"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button>
+    <button class="tasto" id="tendina" title="Apri o chiudi a tendina"><svg viewBox="0 0 12 12" style="width:12px;height:12px"><path d="M2 8l4-4 4 4"/></svg></button>
+  </header>
+  <main>
+    <section id="schermo">
+      <div id="sopra">
+        <div id="copertina"><span id="sigla">Ψ</span></div>
+        <div id="testi">
+          <div id="riga1"><span id="stato">■ STOP</span><span id="tempo">00:00</span></div>
+          <div class="scorre" id="scNome"><span id="nome">—</span></div>
+          <div class="scorre" id="scBrano"><span id="brano">—</span></div>
+        </div>
+      </div>
+      <canvas id="spettro"></canvas>
+    </section>
+    <section id="comandi">
+      <button class="cmd" id="indietro" title="Radio prima"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button class="cmd" id="suona" title="Suona o ferma"><svg viewBox="0 0 24 24" id="iconaSuona"><path d="M7 4v16l13-8z"/></svg></button>
+      <button class="cmd" id="avanti" title="Radio dopo"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <div class="spazio"></div>
+      <button class="cmd" id="caso" title="Una radio a caso"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-3 3.6-1.3-1.600L13.500 6H17zM3 6h4.500l8.400 10H17v-3l4 4-4 4v-3h-2.600L6 8H3zm0 10h3.300l2.200-2.600 1.300 1.600-2.600 3H3z"/></svg></button>
+      <button class="cmd" id="stella" title="Metti o togli dai preferiti">☆</button>
+    </section>
+    <section id="vol"><label for="volume">VOL</label><input type="range" id="volume" min="0" max="100" value="80"><output id="volOut">80</output></section>
+    <nav id="filtri"></nav>
+    <div id="lista"></div>
+  </main>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const errori = [];
+window.addEventListener('error', e => errori.push(String(e.message || e)));
+function manda(o) { try { window.webkit.messageHandlers.pannello.postMessage(o); } catch (e) { /* fuori dall'app non c'è nessuno ad ascoltare */ } }
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let ST = null;            // l'ultimo stato della radio
+let EL = null;            // l'ultimo elenco (canali, preferiti, colori)
+let firmaElenco = null;   // la firma dello stato per cui l'elenco è stato chiesto
+let filtro = '';          // il genere scelto qui (non cambia quello della radio grande)
+let fisso = false, regolo = 0, bandeViste = 0;
+const N = 28, mete = new Float32Array(N), val = new Float32Array(N), pic = new Float32Array(N);
+let COL = { ciano: [34, 240, 255], magenta: [255, 43, 214], viola: [139, 92, 255] };
+const chiusa = () => document.body.classList.contains('chiusa');
+
+// ---------- dall'app: lo stato della radio (più volte al secondo da aperto, due volte al secondo da chiuso) ----------
+function testo(id, t) { const e = $(id); if (e.textContent !== t) { e.textContent = t; return true; } return false; }
+function scorrimento(idBox) {
+  const box = $(idBox), s = box.firstElementChild, via = s.scrollWidth - box.clientWidth;
+  box.classList.toggle('lunga', via > 2);
+  if (via > 2) { box.style.setProperty('--via', -via + 'px'); box.style.setProperty('--durata', Math.max(6, via / 14) + 's'); }
+}
+window.ricevi = st => {
+  const prima = ST; ST = st;
+  document.body.classList.toggle('suona', !!st.suona && st.stato === 'on');
+  testo('nomeBar', st.nome);
+  if (testo('nome', st.nome)) scorrimento('scNome');
+  if (testo('brano', st.brano || '—')) scorrimento('scBrano');
+  testo('sigla', st.sigla || '♪');
+  $('copertina').style.setProperty('--tinta', st.tinta);
+  const s = $('stato');
+  s.className = st.stato === 'on' ? 'on' : st.stato === 'attesa' ? 'attesa' : st.stato === 'errore' ? 'errore' : '';
+  testo('stato', st.stato === 'on' ? '▶ IN ONDA' : st.stato === 'attesa' ? '◌ SINTONIA' : st.stato === 'errore' ? '✕ ERRORE' : '■ STOP');
+  let tempo = '00:00';
+  if (st.inizio) { const x = Math.max(0, Math.floor((Date.now() - st.inizio) / 1000)); tempo = (x >= 3600 ? Math.floor(x / 3600) + ':' : '') + String(Math.floor(x / 60) % 60).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }
+  testo('tempo', tempo);
+  const icona = st.suona ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4v16l13-8z"/>';
+  if (!prima || prima.suona !== st.suona) { $('iconaSuona').innerHTML = icona; $('suonaBar').firstElementChild.innerHTML = icona.replace('<path', '<path class="pieno"'); }
+  $('stella').textContent = st.pref ? '★' : '☆'; $('stella').classList.toggle('si', !!st.pref);
+  if (Date.now() - regolo > 700 && +$('volume').value !== st.volume) { $('volume').value = st.volume; mostraVolume(); }
+  if (st.bande) { let m = 0; for (let i = 0; i < N; i++) { mete[i] = (st.bande[i] || 0) / 255; m = Math.max(m, mete[i]); } bandeViste = m; }
+  if (!prima || prima.attivo !== st.attivo) segnaAttivo(true);
+  if (st.firma !== firmaElenco) { firmaElenco = st.firma; manda({ fai: 'elenco' }); }
+};
+function mostraVolume() { const v = $('volume'); v.style.setProperty('--p', v.value + '%'); $('volOut').textContent = v.value; }
+
+// ---------- dall'app: l'elenco (radio, preferiti, colori del tema) ----------
+window.riceviElenco = el => {
+  EL = el;
+  const r = document.documentElement.style;
+  for (const [k, v] of Object.entries(el.colori || {})) {
+    if (Array.isArray(v)) { r.setProperty(`--${k}-c`, v.join(' ')); if (COL[k]) COL[k] = v; } else r.setProperty('--' + k, v);
+  }
+  if (!el.filtri.some(f => f.nome === filtro)) filtro = (el.filtri[0] || {}).nome || '';
+  disegnaFiltri(); disegnaLista();
+};
+function disegnaFiltri() {
+  $('filtri').innerHTML = EL.filtri.map(f => `<button class="filtro${f.nome === filtro ? ' attivo' : ''}" data-f="${esc(f.nome)}">${esc(f.nome)}<i>${f.canali.length}</i></button>`).join('');
+}
+function disegnaLista() {
+  const f = EL.filtri.find(x => x.nome === filtro) || { canali: [] }, pref = new Set(EL.preferiti);
+  let h = '';
+  if (!f.canali.length) h += `<div class="nota">${filtro.startsWith('★') ? 'Nessun preferito: tocca la ☆ accanto a una radio.' : 'Qui non c\'è ancora niente.'}</div>`;
+  for (const k of f.canali) {
+    const c = EL.canali[k]; if (!c) continue;
+    h += `<div class="riga" data-k="${esc(k)}"><i style="--t:${esc(c[2])}"></i><div><b>${esc(c[0])}</b><small>${esc(c[1])}</small></div>` +
+      `<button class="${pref.has(k) ? 'si' : ''}" data-stella="${esc(k)}" title="Preferito">${pref.has(k) ? '★' : '☆'}</button></div>`;
+  }
+  $('lista').innerHTML = h;
+  segnaAttivo(true);
+}
+function segnaAttivo(porta) {
+  let riga = null;
+  document.querySelectorAll('.riga').forEach(r => { const si = !!ST && r.dataset.k === ST.attivo; r.classList.toggle('attivo', si); if (si) riga = r; });
+  if (porta && riga && !chiusa()) riga.scrollIntoView({ block: 'nearest' });
+}
+
+// ---------- lo spettro: i valori arrivano dalla radio una ventina di volte al secondo, qui si addolciscono ----------
+let disegnando = false;
+function spettro(t) {
+  if (chiusa()) { disegnando = false; return; }
+  const c = $('spettro'), dpr = window.devicePixelRatio || 1, L = c.clientWidth, A = c.clientHeight;
+  if (c.width !== Math.round(L * dpr)) { c.width = Math.round(L * dpr); c.height = Math.round(A * dpr); }
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, L, A);
+  const base = A * 0.74, w = L / N, vivo = ST && ST.suona && bandeViste > 0.01;
+  const sfuma = g.createLinearGradient(0, base, 0, 0);
+  sfuma.addColorStop(0, `rgb(${COL.ciano})`); sfuma.addColorStop(0.55, `rgb(${COL.viola})`); sfuma.addColorStop(1, `rgb(${COL.magenta})`);
+  let bassi = 0;
+  for (let i = 0; i < N; i++) {
+    const meta = vivo ? mete[i] : 0.05 + 0.035 * Math.sin(t / 700 + i * 0.55);   // radio ferma: un respiro leggero
+    val[i] += (meta - val[i]) * (meta > val[i] ? 0.5 : 0.2);
+    if (i < 5) bassi += val[i] / 5;
+    const h = Math.max(1.5, val[i] * base), x = i * w + 1.5;
+    g.globalAlpha = vivo ? 1 : 0.5; g.fillStyle = sfuma; g.shadowColor = `rgb(${COL.ciano})`; g.shadowBlur = vivo ? 6 : 0;
+    g.fillRect(x, base - h, w - 3, h);
+    g.shadowBlur = 0; g.globalAlpha = vivo ? 0.2 : 0.1;
+    g.fillRect(x, base + 2, w - 3, Math.min(A - base - 2, h * 0.34));               // riflesso
+    pic[i] = Math.max(pic[i] - 0.012, val[i]);
+    g.globalAlpha = vivo ? 0.95 : 0.3; g.fillStyle = '#fff'; g.fillRect(x, base - Math.max(1.5, pic[i] * base) - 2.5, w - 3, 1.5);
+  }
+  g.globalAlpha = 1;
+  $('schermo').style.setProperty('--spinta', vivo ? bassi.toFixed(2) : '0');   // copertina, corona e alone dello schermo
+  requestAnimationFrame(spettro);
+}
+function avviaSpettro() { if (!disegnando && !chiusa()) { disegnando = true; requestAnimationFrame(spettro); } }
+
+// ---------- i tocchi ----------
+$('tendina').addEventListener('click', () => {
+  const c = document.body.classList.toggle('chiusa');
+  manda({ fai: c ? 'chiudi' : 'apri' });
+  if (!c) { avviaSpettro(); setTimeout(() => { scorrimento('scNome'); scorrimento('scBrano'); segnaAttivo(true); }, 380); }
+});
+$('puntina').addEventListener('click', () => { fisso = !fisso; $('puntina').classList.toggle('acceso', fisso); manda({ fai: 'fissa', v: fisso }); });
+$('grande').addEventListener('click', () => manda({ fai: 'grande' }));
+let tSpegni = 0;
+$('spegni').addEventListener('click', () => {
+  const b = $('spegni');
+  if (b.classList.contains('sicuro')) { manda({ fai: 'spegni' }); return; }
+  b.classList.add('sicuro'); clearTimeout(tSpegni); tSpegni = setTimeout(() => b.classList.remove('sicuro'), 3000);
+});
+for (const id of ['suona', 'suonaBar']) $(id).addEventListener('click', () => manda({ fai: 'alterna' }));
+for (const id of ['avanti', 'indietro', 'caso', 'stella']) $(id).addEventListener('click', () => manda({ fai: id }));
+$('volume').addEventListener('input', e => { regolo = Date.now(); mostraVolume(); manda({ fai: 'volume', v: +e.target.value }); });
+$('filtri').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b || !EL) return;
+  filtro = b.dataset.f; disegnaFiltri(); disegnaLista(); $('lista').scrollTop = 0; segnaAttivo(true);
+});
+$('lista').addEventListener('click', e => {
+  const st = e.target.closest('[data-stella]');
+  if (st) { manda({ fai: 'stella', v: st.dataset.stella }); return; }
+  const r = e.target.closest('.riga'); if (r) manda({ fai: 'canale', v: r.dataset.k });
+});
+
+// ---------- dall'app, all'avvio ----------
+window.pannello = o => {
+  if (o && o.prova) document.body.classList.add('prova');
+  if (o && typeof o.chiusa === 'boolean') document.body.classList.toggle('chiusa', o.chiusa);
+  if (o && typeof o.fisso === 'boolean') { fisso = o.fisso; $('puntina').classList.toggle('acceso', fisso); }
+  avviaSpettro();
+};
+// per le prove: cosa mostra il pannello in questo momento
+window.riassunto = () => ({
+  chiusa: chiusa(), fisso, nome: $('nome').textContent, nomeBar: $('nomeBar').textContent, stato: $('stato').textContent, brano: $('brano').textContent,
+  suona: document.body.classList.contains('suona'), stella: $('stella').textContent, volume: +$('volume').value, tempo: $('tempo').textContent,
+  righe: document.querySelectorAll('.riga').length, attiva: (document.querySelector('.riga.attivo') || { dataset: {} }).dataset.k || '',
+  filtri: [...document.querySelectorAll('.filtro')].map(b => b.dataset.f), filtro, nota: !!document.querySelector('.nota'), scheda: !!document.querySelector('[data-fonte]'),
+  bande: +bandeViste.toFixed(3), ciano: getComputedStyle(document.documentElement).getPropertyValue('--ciano-c').trim(),
+  pulsanti: document.querySelectorAll('header .tasto').length, errori,
+});
+mostraVolume();
+manda({ fai: 'pronto' });
+</script>
+</body>
+</html>

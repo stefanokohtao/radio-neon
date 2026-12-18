@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+telefono/radio-neon.apk
+telefono/sito/
+telefono/android/local.properties
+telefono/android/.gradle/
+telefono/android/build/
+telefono/android/app/build/
+telefono/android/app/src/main/assets/
+telefono/android/app/src/main/res/mipmap-*/
