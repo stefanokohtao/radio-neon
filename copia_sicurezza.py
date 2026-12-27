@@ -82,6 +82,11 @@ def copia(disco, controllo_disco=True):
         print('COPIA NON VALIDA: resta «(incompleta)»'); return None
     finale = os.path.join(radice, nome); os.rename(provv, finale)
     open(os.path.join(radice, 'LEGGIMI.txt'), 'w', encoding='utf-8').write(LEGGIMI)
+    # ricordo per il promemoria mensile e per le sessioni: quando è stata fatta l'ultima copia (solo con il disco vero)
+    if controllo_disco:
+        import json
+        nota = os.path.join(CASA, 'Library', 'Application Support', 'Radio Neon', 'ultima_copia.json'); os.makedirs(os.path.dirname(nota), exist_ok=True)
+        json.dump({'quando': datetime.datetime.now().isoformat(timespec='seconds'), 'dove': finale}, open(nota, 'w', encoding='utf-8'), ensure_ascii=False)
     print('fatta: ' + finale); return finale
 
 

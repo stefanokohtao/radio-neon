@@ -35,6 +35,10 @@ let MOSSE: [String] = IN_PROVA ? (valore("--mosse") ?? "").split(separator: ";")
 // --avvio: partenza all'accensione del Mac (16/12/2026, richiesta dell'utente): solo la barretta sulla scrivania,
 // finestra grande chiusa, niente musica e niente icona nel Dock finché non si apre la radio grande.
 let AVVIO = argomenti.contains("--avvio")
+// Nelle prove le finestre sono trasparenti (27/12/2026, richiesta dell'utente: «quando stai lavorando sulla radio, fai in modo che sia
+// in secondo piano così da poter lavorare su altro»): ci sono e disegnano (il Mac non le considera nascoste e WebKit non guarda se
+// sono coperte), ma non si vedono e i clic passano attraverso. `--visibile` le mostra, per guardare una prova a occhio.
+let INVISIBILE = IN_PROVA && !argomenti.contains("--visibile")
 let DATI = valore("--dati").map { URL(fileURLWithPath: $0) }
     ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Radio Neon")
 let FILE_IMPOSTAZIONI = DATI.appendingPathComponent("impostazioni.json")
@@ -887,7 +891,7 @@ final class Barretta: NSObject, WKScriptMessageHandler, WKNavigationDelegate, NS
     var misura: NSSize { chiusa ? Barretta.chiuso : Barretta.aperto }
     var sotto: NSWindow.Level { NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1) }
     /// La parte dell'intestazione da cui si trascina: a destra restano liberi i pulsanti (2 da chiuso, 4 da aperto).
-    func largoStriscia(_ largo: CGFloat) -> CGFloat { largo - (chiusa ? 72 : 140) }
+    func largoStriscia(_ largo: CGFloat) -> CGFloat { largo - (chiusa ? 72 : 108) }   // da aperto: puntina, radio grande, tendina
 
     func crea(porta: UInt16) {
         let schermo = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -910,12 +914,14 @@ final class Barretta: NSObject, WKScriptMessageHandler, WKNavigationDelegate, NS
         finestra.hasShadow = true
         finestra.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         finestra.hidesOnDeactivate = false
+        finestra.canHide = false   // «Nascondi Radio Neon» (⌘H) nasconde la radio grande, non la barretta
         finestra.isReleasedWhenClosed = false
         finestra.delegate = self
         // Nelle prove il pannello compare sopra le finestre di chi sta lavorando: il mouse vero gli passa attraverso, così un clic
         // dell'utente non cambia l'esito (successo forse il 16/12/2026: tendina richiusa a metà prova) e non viene rubato.
         // I tocchi delle prove (`--mosse`) arrivano lo stesso, perché sono mandati direttamente alla finestra.
         if IN_PROVA { finestra.ignoresMouseEvents = true }
+        if INVISIBILE { finestra.alphaValue = 0; finestra.hasShadow = false }
         let conf = WKWebViewConfiguration()
         conf.userContentController.add(self, name: "pannello")
         conf.websiteDataStore = .nonPersistent()
@@ -978,7 +984,9 @@ final class Barretta: NSObject, WKScriptMessageHandler, WKNavigationDelegate, NS
         case "chiudi": tendina(true)
         case "fissa": fissa(d["v"] as? Bool ?? false)
         case "grande": capo.mostraGrande()
-        case "spegni": if IN_PROVA { capo.spento = true } else { NSApp.terminate(nil) }
+        // «spegni» non c'è più (27/12/2026, richiesta dell'utente: «che non si possa chiuderla, in modo da averla sempre disponibile»):
+        // un vecchio comando così non fa niente
+        case "spegni": break
         case "elenco":
             capo.web.evaluateJavaScript("window.elencoPannello ? elencoPannello() : ''") { [weak self] r, _ in
                 guard let t = r as? String, !t.isEmpty else { return }
@@ -1067,6 +1075,7 @@ final class Barretta: NSObject, WKScriptMessageHandler, WKNavigationDelegate, NS
         case "volume": js = "(() => { const v = document.getElementById('volume'); v.value = \(n); v.dispatchEvent(new Event('input')); })()"
         case "manda": js = "manda(\(arg))"
         case "nascondi": capo.finestra.performClose(nil)   // come l'utente che chiude la finestra grande
+        case "esci": capo.chiudiRadio()   // come l'utente che sceglie «Esci» (⌘Q): resta la barretta
         case "tocco", "doppio":   // un vero evento del mouse nella finestra del pannello, a x,y dall'angolo in alto a sinistra
             let c = arg.split(separator: ",").compactMap { Double($0) }
             if c.count == 2 {
@@ -1119,6 +1128,7 @@ final class Delegato: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigatio
             finestra.level = .floating
             finestra.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             finestra.ignoresMouseEvents = true   // finestra «fantasma»: i clic dell'utente le passano attraverso
+            if INVISIBILE { finestra.alphaValue = 0; finestra.hasShadow = false }
         }
 
         let conf = WKWebViewConfiguration()
@@ -1163,12 +1173,30 @@ final class Delegato: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigatio
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    /// Con il pannello sulla scrivania, chiudere la finestra grande non spegne la radio: resta la barretta (si spegne da lì o con ⌘Q).
+    /// Con il pannello sulla scrivania, chiudere la finestra grande non spegne la radio: resta la barretta.
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { barretta == nil }
+
+    /// La barretta resta sempre sulla scrivania (27/12/2026, richiesta dell'utente: «che rimanga sempre sulla scrivania, che non si possa
+    /// chiuderla in modo da averla sempre disponibile»). «Esci» (⌘Q, Dock) ferma la musica e chiude la radio grande, ma l'app resta con
+    /// la barretta. Si chiude davvero solo quando il Mac si spegne, si riavvia o si esce dall'utente (e nelle prove, che finiscono così).
+    func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply {
+        if IN_PROVA || barretta == nil { return .terminateNow }
+        let ev = NSAppleEventManager.shared().currentAppleEvent
+        if ev?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil { return .terminateNow }   // spegnimento, riavvio, uscita dall'utente
+        chiudiRadio()
+        return .terminateCancel
+    }
+    var chiudiDopoTuttoSchermo = false
+    @objc func chiudiRadio() {
+        web.evaluateJavaScript("window.comandoPannello && comandoPannello({fai: 'ferma'})", completionHandler: nil)
+        if finestra.styleMask.contains(.fullScreen) { chiudiDopoTuttoSchermo = true; finestra.toggleFullScreen(nil); return }
+        finestra.performClose(nil)
+        if !IN_PROVA { NSApp.setActivationPolicy(.accessory) }   // come all'accensione: niente icona nel Dock, solo la barretta
+    }
 
     /// La finestra grande torna in vista: dal pannello, dall'icona di Radio Neon o dal menu.
     @objc func mostraGrande() {
-        if AVVIO, NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }   // partita con --avvio: ora serve icona e menu
+        if (AVVIO || !IN_PROVA), NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }   // partita con --avvio o dopo «Esci»: ora serve icona e menu
         if IN_PROVA { finestra.orderFrontRegardless(); return }
         finestra.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -1180,7 +1208,10 @@ final class Delegato: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigatio
         if finestra.styleMask.contains(.fullScreen) != si { finestra.toggleFullScreen(nil) }
     }
     /// Uscita dal tutto schermo anche con il tasto verde, il menu o Esc del Mac: la pagina torna normale.
-    func windowDidExitFullScreen(_ n: Notification) { web.evaluateJavaScript("window.uscitaTuttoSchermo && uscitaTuttoSchermo()", completionHandler: nil) }
+    func windowDidExitFullScreen(_ n: Notification) {
+        web.evaluateJavaScript("window.uscitaTuttoSchermo && uscitaTuttoSchermo()", completionHandler: nil)
+        if chiudiDopoTuttoSchermo { chiudiDopoTuttoSchermo = false; chiudiRadio() }
+    }
     func windowDidEnterFullScreen(_ n: Notification) { web.evaluateJavaScript("window.entrataTuttoSchermo && entrataTuttoSchermo()", completionHandler: nil) }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { mostraGrande(); return false }
 
@@ -1256,7 +1287,7 @@ final class Delegato: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigatio
         app.addItem(withTitle: "Informazioni su Radio Neon", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         app.addItem(.separator())
         app.addItem(withTitle: "Nascondi Radio Neon", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        app.addItem(withTitle: "Esci da Radio Neon", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: "Chiudi la radio (la barretta resta)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         voce("Radio Neon", app)
         let modifica = NSMenu(title: "Modifica")
         modifica.addItem(withTitle: "Annulla", action: Selector(("undo:")), keyEquivalent: "z")
@@ -1283,6 +1314,16 @@ final class Delegato: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigatio
 
 // solo per le prove: un video già pronto nella cartella dei video
 if let f = valore("--aggiungi-video") { Video.copia([URL(fileURLWithPath: f)], subito: true) }
+
+// Una sola Radio Neon alla volta (27/12/2026): con l'aggancio che la fa ripartire da sola potrebbero trovarsene due, con due barrette.
+// Se ce n'è già una, questa lascia il posto (uscita «normale», così l'aggancio non la rifà partire); aperta dall'icona, mostra la radio grande di quella.
+if !IN_PROVA, let id = Bundle.main.bundleIdentifier,
+   let altra = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { $0.processIdentifier != getpid() }) {
+    if !AVVIO, let url = altra.bundleURL { NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) }
+    else { _ = altra }
+    Thread.sleep(forTimeInterval: 0.5)
+    exit(0)
+}
 
 let applicazione = NSApplication.shared
 let delegato = Delegato()

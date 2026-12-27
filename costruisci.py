@@ -83,6 +83,13 @@ def installa():
     with tempfile.TemporaryDirectory() as tmp:
         nuova = costruisci(tmp)
         accesa = subprocess.run(['/usr/bin/pgrep', '-x', 'RadioNeon'], capture_output=True).returncode == 0
+        # l'aggancio la farebbe ripartire subito (KeepAlive) mentre l'app viene sostituita: lo si stacca e poi si riattacca
+        dominio = 'gui/%d' % os.getuid()
+        aggancio_caricato = os.path.exists(AGGANCIO) and subprocess.run(['/bin/launchctl', 'print', dominio + '/' + ETICHETTA + '.avvio'],
+                                                                         capture_output=True).returncode == 0
+        if aggancio_caricato:
+            subprocess.run(['/bin/launchctl', 'bootout', dominio + '/' + ETICHETTA + '.avvio'], capture_output=True)
+            time.sleep(0.8)
         if accesa:
             subprocess.run(['/usr/bin/pkill', '-x', 'RadioNeon'], capture_output=True)
             time.sleep(0.8)
@@ -95,15 +102,23 @@ def installa():
     subprocess.run(['/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister', '-f', APP],
                    capture_output=True)
     print('installata:', APP)
+    # la radio era accesa o l'aggancio c'era: riparte come all'accensione (solo la barretta, senza musica)
+    if os.path.exists(AGGANCIO) and (accesa or aggancio_caricato):
+        with open(AGGANCIO, 'wb') as f:   # l'aggancio di oggi (KeepAlive compreso), anche se quello salvato era più vecchio
+            plistlib.dump(aggancio(), f)
+        subprocess.run(['/bin/launchctl', 'bootstrap', 'gui/%d' % os.getuid(), AGGANCIO], capture_output=True)
 
 
 def aggancio(app=APP):
-    """Cosa dice al Mac l'aggancio dell'accensione: apri Radio Neon con --avvio (solo la barretta, senza musica), una volta sola.
-    Niente KeepAlive: se l'utente spegne la radio, resta spenta fino alla prossima accensione o al clic sull'icona."""
+    """Cosa dice al Mac l'aggancio dell'accensione: apri Radio Neon con --avvio (solo la barretta, senza musica).
+    Dal 27/12/2026 (richiesta dell'utente: la barretta «sempre disponibile») se l'app si chiude per un guasto o viene fermata a forza
+    riparte da sola dopo 10 secondi; un'uscita normale (spegnimento del Mac, una seconda copia che lascia il posto) non la fa ripartire."""
     return {
         'Label': ETICHETTA + '.avvio',
         'ProgramArguments': [os.path.join(app, 'Contents', 'MacOS', 'RadioNeon'), '--avvio'],
         'RunAtLoad': True,
+        'KeepAlive': {'SuccessfulExit': False},
+        'ThrottleInterval': 10,
         'LimitLoadToSessionType': 'Aqua',
         'ProcessType': 'Interactive',
     }

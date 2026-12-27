@@ -57,7 +57,6 @@ body.suona #nomeBar { text-shadow: 0 0 9px rgb(var(--ciano-c) / .55); }
 #suonaBar { border-color: rgb(var(--magenta-c) / .7); color: var(--magenta); }
 body.suona #suonaBar { color: var(--lime); border-color: rgb(var(--lime-c) / .7); }
 #puntina.acceso { color: var(--giallo); border-color: var(--giallo); background: rgb(var(--giallo-c) / .16); box-shadow: 0 0 10px rgb(var(--giallo-c) / .45); }
-#spegni.sicuro { color: #fff; border-color: var(--rosso); background: rgb(var(--rosso-c) / .5); }
 #tendina svg { transition: transform .35s; }
 body.chiusa #tendina svg { transform: rotate(180deg); }
 body.chiusa .soloAperta, body:not(.chiusa) .soloChiusa { display: none; }
@@ -195,7 +194,6 @@ body.prova *, body.prova *::before, body.prova *::after { transition: none !impo
     <button class="tasto soloChiusa" id="suonaBar" title="Suona o ferma la radio"><svg viewBox="0 0 24 24"><path class="pieno" d="M7 4v16l13-8z"/></svg></button>
     <button class="tasto soloAperta" id="puntina" title="Primo piano: resta davanti a tutte le finestre. Spenta: sta sulla scrivania, sotto le finestre"><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 3.5 3.5h-11L10 9zM12 12.5V21"/></svg></button>
     <button class="tasto soloAperta" id="grande" title="Apri la radio grande (equalizzatore, visual, colori)"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
-    <button class="tasto soloAperta" id="spegni" title="Spegni la radio (due tocchi). Per riaccenderla: icona Radio Neon"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button>
     <button class="tasto" id="tendina" title="Apri o chiudi a tendina"><svg viewBox="0 0 12 12" style="width:12px;height:12px"><path d="M2 8l4-4 4 4"/></svg></button>
   </header>
   <main>
@@ -339,12 +337,6 @@ $('tendina').addEventListener('click', () => {
 });
 $('puntina').addEventListener('click', () => { fisso = !fisso; $('puntina').classList.toggle('acceso', fisso); manda({ fai: 'fissa', v: fisso }); });
 $('grande').addEventListener('click', () => manda({ fai: 'grande' }));
-let tSpegni = 0;
-$('spegni').addEventListener('click', () => {
-  const b = $('spegni');
-  if (b.classList.contains('sicuro')) { manda({ fai: 'spegni' }); return; }
-  b.classList.add('sicuro'); clearTimeout(tSpegni); tSpegni = setTimeout(() => b.classList.remove('sicuro'), 3000);
-});
 for (const id of ['suona', 'suonaBar']) $(id).addEventListener('click', () => manda({ fai: 'alterna' }));
 for (const id of ['avanti', 'indietro', 'caso', 'stella']) $(id).addEventListener('click', () => manda({ fai: id }));
 $('volume').addEventListener('input', e => { regolo = Date.now(); mostraVolume(); manda({ fai: 'volume', v: +e.target.value }); });
