@@ -140,6 +140,16 @@ function templo(g, x, y, sc, w, a, s, fuoco = 0) {
   neon(g, hu, hsl(355, 100, 60), w * 0.6, a * 0.8, false);
   if (fuoco > 0.01) M.fuoco(g, x, top - 0.045 * sc, 0.05 * sc * fuoco, s.t, s, w * 0.8, fuoco);
 }
+// i tracciati fissi del lago (vulcani, strade sull'acqua, chinampas), preparati una volta sola
+const VULCANI = (() => { const v = new Path2D(); v.moveTo(0.2, OR); v.lineTo(0.55, OR - 0.11); v.lineTo(0.6, OR - 0.115); v.lineTo(0.95, OR - 0.02); v.lineTo(1.05, OR - 0.065); v.lineTo(1.15, OR - 0.075); v.lineTo(1.3, OR - 0.06); v.lineTo(1.45, OR - 0.07); v.lineTo(1.7, OR); v.closePath(); return v; })();
+const STRADE = (() => { const strade = new Path2D();
+  strade.moveTo(-0.2, OR + 0.035); strade.lineTo(-2.2, OR + 0.07); strade.moveTo(-0.2, OR + 0.042); strade.lineTo(-2.2, OR + 0.085);
+  strade.moveTo(-0.16, OR + 0.04); strade.lineTo(-0.6, 0.75); strade.moveTo(-0.1, OR + 0.04); strade.lineTo(-0.44, 0.75);
+  strade.moveTo(-0.05, OR + 0.03); strade.lineTo(1.5, OR + 0.012); strade.moveTo(-0.05, OR + 0.036); strade.lineTo(1.5, OR + 0.02);
+  return strade; })();
+const [CHIN, ORTI] = (() => { const chin = new Path2D(), orti = new Path2D();
+  for (let i = 0; i < 30; i++) { const x = -1.3 + i * 0.085 + (i % 3) * 0.01, y = OR + 0.055 + (i % 4) * 0.018, l = 0.06, h = 0.008 + (i % 4) * 0.003; if (Math.abs(x + 0.12) < 0.25) continue; chin.rect(x, y, l, h); for (let q = 0; q < 4; q++) { orti.moveTo(x + 0.01 + q * 0.014, y); orti.lineTo(x + 0.012 + q * 0.014, y - 0.006); } }
+  return [chin, orti]; })();
 // il lago con la città. o: { cresci(i) 0-1, luci(i) 0-1, templo 0-1, fuocoT, vulcani, notte }
 function lago(g, L, A, U, s, ts, o) {
   const { cx = 0, cy = 0, z = 1, cielo, stelle = 0, cresci = () => 1, luci = () => 0.5, tm = 1, fuocoT = 0 } = o;
@@ -149,7 +159,7 @@ function lago(g, L, A, U, s, ts, o) {
   if (o.cieloExtra) o.cieloExtra(k);
   // i vulcani lontani: il Popocatépetl che fuma e l'Iztaccíhuatl, la «donna addormentata»
   { const kv = U * Math.pow(z, 0.3); M.vista(g, L, A, kv, cx * 0.3, cy * 0.3);
-    const v = new Path2D(); v.moveTo(0.2, OR); v.lineTo(0.55, OR - 0.11); v.lineTo(0.6, OR - 0.115); v.lineTo(0.95, OR - 0.02); v.lineTo(1.05, OR - 0.065); v.lineTo(1.15, OR - 0.075); v.lineTo(1.3, OR - 0.06); v.lineTo(1.45, OR - 0.07); v.lineTo(1.7, OR); v.closePath();
+    const v = VULCANI;
     g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(8,6,18,.95)'; g.fill(v);
     neon(g, v, hsl(210, 60, 80), w0(U) / kv, 0.35, false);
     const fumo = new Path2D(); for (let i = 0; i < 3; i++) { const q = (s.t * 0.05 + i / 3) % 1; fumo.moveTo(0.575 + q * 0.05, OR - 0.12 - q * 0.08); fumo.quadraticCurveTo(0.6 + q * 0.12, OR - 0.15 - q * 0.1, 0.62 + q * 0.18, OR - 0.13 - q * 0.14); }
@@ -161,15 +171,9 @@ function lago(g, L, A, U, s, ts, o) {
   M.vista(g, L, A, k, cx, cy);
   const w = w0(U) / k;
   // le strade sull'acqua e le chinampas (gli orti galleggianti)
-  const strade = new Path2D();
-  strade.moveTo(-0.2, OR + 0.035); strade.lineTo(-2.2, OR + 0.07); strade.moveTo(-0.2, OR + 0.042); strade.lineTo(-2.2, OR + 0.085);
-  strade.moveTo(-0.16, OR + 0.04); strade.lineTo(-0.6, 0.75); strade.moveTo(-0.1, OR + 0.04); strade.lineTo(-0.44, 0.75);
-  strade.moveTo(-0.05, OR + 0.03); strade.lineTo(1.5, OR + 0.012); strade.moveTo(-0.05, OR + 0.036); strade.lineTo(1.5, OR + 0.02);
   const cres0 = cresci(-1);
-  neon(g, strade, hsl(40, 100, 55), w, 0.55 * cres0, false);
-  const chin = new Path2D(), orti = new Path2D();
-  for (let i = 0; i < 30; i++) { const x = -1.3 + i * 0.085 + (i % 3) * 0.01, y = OR + 0.055 + (i % 4) * 0.018, l = 0.06, h = 0.008 + (i % 4) * 0.003; if (Math.abs(x + 0.12) < 0.25) continue; chin.rect(x, y, l, h); for (let q = 0; q < 4; q++) { orti.moveTo(x + 0.01 + q * 0.014, y); orti.lineTo(x + 0.012 + q * 0.014, y - 0.006); } }
-  neon(g, chin, hsl(150, 100, 45), w * 0.7, 0.4 * cres0, false); neon(g, orti, hsl(110, 100, 55), w * 0.6, 0.45 * cres0, false);
+  neon(g, STRADE, hsl(40, 100, 55), w, 0.55 * cres0, false);
+  neon(g, CHIN, hsl(150, 100, 45), w * 0.7, 0.4 * cres0, false); neon(g, ORTI, hsl(110, 100, 55), w * 0.6, 0.45 * cres0, false);
   // gli edifici che sorgono
   CITTA.forEach((e, i) => {
     const q = cresci(i); if (q <= 0.01) return;
@@ -224,6 +228,15 @@ const CIELO_L = [[13, 248, 60, 4, 290, 55, 12, 15, 85, 32], [20, 238, 60, 9, 315
   [71, 250, 60, 2, 255, 55, 5, 245, 50, 9], [86, 250, 60, 2, 255, 55, 5, 245, 50, 9], [93, 240, 60, 6, 285, 55, 18, 20, 90, 38], [100, 220, 60, 16, 310, 55, 34, 40, 100, 58]];
 
 // ---------------- I · da Aztlán (0-13) ----------------
+// i tracciati fissi di Aztlán (terraferma, erba, isola, capanne), preparati una volta sola
+const AZ = (() => {
+  const terra = new Path2D(); terra.moveTo(-2, 0.27); for (let i = 0; i <= 50; i++) terra.lineTo(-2 + i * 0.09, 0.25 + 0.02 * Math.sin(i * 1.3) + 0.012 * Math.sin(i * 3.1)); terra.lineTo(3, 1); terra.lineTo(-2, 1); terra.closePath();
+  const erba = new Path2D(); for (let i = 0; i < 60; i++) { const x = -1.6 + i * 0.07 + hash(i) * 0.03, y = 0.25 + 0.02 * Math.sin((x + 2) / 0.09 * 1.3); erba.moveTo(x, y + 0.01); erba.lineTo(x - 0.01, y - 0.02); erba.moveTo(x, y + 0.01); erba.lineTo(x + 0.012, y - 0.015); }
+  const isola = new Path2D(); isola.moveTo(-1.1, OR + 0.07); isola.quadraticCurveTo(-0.75, OR - 0.02, -0.35, OR + 0.07); isola.closePath();
+  const capanne = new Path2D();
+  for (let i = 0; i < 4; i++) { const x = -0.95 + i * 0.13, y = OR + 0.035 - Math.sin((i + 0.5) / 4 * Math.PI) * 0.03; capanne.moveTo(x - 0.03, y); capanne.lineTo(x - 0.03, y - 0.03); capanne.lineTo(x, y - 0.06); capanne.lineTo(x + 0.03, y - 0.03); capanne.lineTo(x + 0.03, y); }
+  return { terra, erba, isola, capanne };
+})();
 const CAMMINO = u => [lerp(-0.45, 1.4, u), 0.36 - 0.05 * u + 0.04 * Math.sin(u * 9)];
 function aztlan(g, L, A, U, s, ts, w0v) {
   const cx = lerp(-0.25, 0.65, morbido(ts, 4, 13)), k = U * 1.1, oriz = A / 2 + OR * k;
@@ -233,16 +246,13 @@ function aztlan(g, L, A, U, s, ts, w0v) {
   M.vista(g, L, A, k, cx, 0);
   const w = w0v / k;
   // la terraferma in primo piano, dove comincia il cammino
-  const terra = new Path2D(); terra.moveTo(-2, 0.27); for (let i = 0; i <= 50; i++) terra.lineTo(-2 + i * 0.09, 0.25 + 0.02 * Math.sin(i * 1.3) + 0.012 * Math.sin(i * 3.1)); terra.lineTo(3, 1); terra.lineTo(-2, 1); terra.closePath();
+  const { terra, erba, isola } = AZ;
   g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(10,5,6,.98)'; g.fill(terra);
   neon(g, terra, hsl(30, 100, 50), w, 0.45 + s.bassi * 0.2, false);
-  const erba = new Path2D(); for (let i = 0; i < 60; i++) { const x = -1.6 + i * 0.07 + hash(i) * 0.03, y = 0.25 + 0.02 * Math.sin((x + 2) / 0.09 * 1.3); erba.moveTo(x, y + 0.01); erba.lineTo(x - 0.01, y - 0.02); erba.moveTo(x, y + 0.01); erba.lineTo(x + 0.012, y - 0.015); }
   neon(g, erba, hsl(80, 100, 45), w * 0.6, 0.35, false);
   // l'isola di Aztlán con le capanne di canne e gli aironi
-  const isola = new Path2D(); isola.moveTo(-1.1, OR + 0.07); isola.quadraticCurveTo(-0.75, OR - 0.02, -0.35, OR + 0.07); isola.closePath();
   g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(4,8,8,.95)'; g.fill(isola); neon(g, isola, hsl(160, 100, 50), w, 0.6, false);
-  const capanne = new Path2D(), canne = new Path2D();
-  for (let i = 0; i < 4; i++) { const x = -0.95 + i * 0.13, y = OR + 0.035 - Math.sin((i + 0.5) / 4 * Math.PI) * 0.03; capanne.moveTo(x - 0.03, y); capanne.lineTo(x - 0.03, y - 0.03); capanne.lineTo(x, y - 0.06); capanne.lineTo(x + 0.03, y - 0.03); capanne.lineTo(x + 0.03, y); }
+  const capanne = AZ.capanne, canne = new Path2D();
   for (let i = 0; i < 40; i++) { const x = -1.1 + i * 0.02, y = OR + 0.06 + 0.012 * Math.sin(i); canne.moveTo(x, y); canne.lineTo(x + 0.008 * Math.sin(s.t + i), y - 0.04 - 0.03 * hash(i)); }
   neon(g, capanne, hsl(42, 100, 58), w, 0.6, false); neon(g, canne, hsl(130, 100, 50), w * 0.6, 0.5 + s.medi * 0.3, false);
   for (let i = 0; i < 3; i++) airone(g, -0.6 + i * 0.09, OR + 0.06, 0.13, s.t, w, 0.8, i * 2);
@@ -276,20 +286,34 @@ function fondazione(g, L, A, U, s, ts, w0v) {
   nopal(g, s, ts, 13.3, w, 1);
   // l'aquila arriva e si posa sulla pala più alta
   const arr = morbido(ts, 16.5, 20.3), dove = [lerp(-0.9, NOP[0], arr), lerp(-0.45, NOP[1] - 0.44, arr) - Math.sin(arr * Math.PI) * 0.1];
-  const f = arr < 1 ? Math.sin(ts * 7) : lerp(0.85, 0.5, morbido(ts, 22, 26)) + 0.1 * Math.sin(s.t * 1.3) + s.colpo * 0.15;
+  // le ali passano piano dal battito alla posa (prima a 20,3 s scattavano di colpo)
+  const posa = morbido(ts, 19.7, 20.6), f = lerp(Math.sin(ts * 7), lerp(0.85, 0.5, morbido(ts, 22, 26)) + 0.1 * Math.sin(s.t * 1.3) + s.colpo * 0.15, posa);
   if (ts > 16.4) aquila(g, dove[0], dove[1], lerp(0.12, 0.17, arr), s.t, f, s, w, morbido(ts, 16.4, 17.5), morbido(ts, 18, 20));
   if (ts > 20 && ts < 24) { g.globalCompositeOperation = 'lighter'; luce(g, NOP[0], NOP[1] - 0.45, 0.4, 45, M.finestra(ts, 20.3, 23.5, 1.5) * 0.4); g.globalCompositeOperation = 'source-over'; }
 }
 
 // ---------------- IV · il Quinto Sole a Teotihuacan (42-57) ----------------
+const PIR_TEO = new Map();   // tracciati e sfumatura di ogni piramide, preparati una volta sola
 function piramideTeo(g, x, y, hw, h, n, w, a, s) {
-  const p = new Path2D(), ter = new Path2D();
-  for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n, h0 = hw * (1 - u0 * 0.62), h1 = hw * (1 - u1 * 0.62) + 0.012, y0 = y - h * u0, y1 = y - h * u1; p.moveTo(x - h0, y0); p.lineTo(x - h1, y1); p.lineTo(x + h1, y1); p.lineTo(x + h0, y0); p.closePath(); ter.moveTo(x - h1, y1); ter.lineTo(x + h1, y1); }
-  const sc = new Path2D(); sc.moveTo(x - hw * 0.08, y); sc.lineTo(x - hw * 0.05, y - h); sc.moveTo(x + hw * 0.08, y); sc.lineTo(x + hw * 0.05, y - h);
-  const gr = g.createLinearGradient(x - hw, 0, x + hw, 0); gr.addColorStop(0, 'rgba(30,10,8,.97)'); gr.addColorStop(1, 'rgba(10,4,12,.97)');
+  const chiave = `${x},${y},${hw},${h},${n}`;
+  let P = PIR_TEO.get(chiave);
+  if (!P) {
+    const p = new Path2D(), ter = new Path2D();
+    for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n, h0 = hw * (1 - u0 * 0.62), h1 = hw * (1 - u1 * 0.62) + 0.012, y0 = y - h * u0, y1 = y - h * u1; p.moveTo(x - h0, y0); p.lineTo(x - h1, y1); p.lineTo(x + h1, y1); p.lineTo(x + h0, y0); p.closePath(); ter.moveTo(x - h1, y1); ter.lineTo(x + h1, y1); }
+    const sc = new Path2D(); sc.moveTo(x - hw * 0.08, y); sc.lineTo(x - hw * 0.05, y - h); sc.moveTo(x + hw * 0.08, y); sc.lineTo(x + hw * 0.05, y - h);
+    const gr = g.createLinearGradient(x - hw, 0, x + hw, 0); gr.addColorStop(0, 'rgba(30,10,8,.97)'); gr.addColorStop(1, 'rgba(10,4,12,.97)');
+    PIR_TEO.set(chiave, P = { p, ter, sc, gr });
+  }
+  const { p, ter, sc, gr } = P;
   g.globalCompositeOperation = 'source-over'; g.fillStyle = gr; g.fill(p);
   neon(g, p, hsl(25, 100, 55), w, a * (0.5 + s.bassi * 0.3), false); neon(g, ter, hsl(38, 100, 60), w * 0.7, a * 0.5, false); neon(g, sc, hsl(180, 100, 55), w * 0.7, a * 0.5, false);
 }
+const TEO = (() => {   // la Via dei Morti, il suolo e la sua riga, preparati una volta sola
+  const via = new Path2D(); via.moveTo(-0.08, 0.6); via.lineTo(0.12, 0.15); via.moveTo(0.2, 0.6); via.lineTo(0.2, 0.15);
+  const suolo = new Path2D(); suolo.rect(-3, 0.15, 6, 2);
+  const linea = new Path2D(); linea.moveTo(-3, 0.15); linea.lineTo(3, 0.15);
+  return { via, suolo, linea };
+})();
 function quintoSole(g, L, A, U, s, ts, w0v) {
   const z = lerp(1.15, 1, morbido(ts, 42, 47)), k = U * z, oriz = A / 2 + 0.15 * k, alba = morbido(ts, 50.5, 55);
   M.cielo(g, L, A, [lerp(250, 235, alba), 60, lerp(2, 9, alba), lerp(260, 300, alba), 55, lerp(5, 22, alba), lerp(250, 20, alba), lerp(50, 90, alba), lerp(9, 40, alba)], oriz);
@@ -316,11 +340,10 @@ function quintoSole(g, L, A, U, s, ts, w0v) {
   piramideTeo(g, -0.48, 0.15, 0.42, 0.3, 5, w, 1, s);
   piramideTeo(g, 0.38, 0.13, 0.2, 0.17, 4, w, 0.8, s);
   // la Via dei Morti
-  const via = new Path2D(); via.moveTo(-0.08, 0.6); via.lineTo(0.12, 0.15); via.moveTo(0.2, 0.6); via.lineTo(0.2, 0.15);
-  const suolo = new Path2D(); suolo.rect(-3, 0.15, 6, 2);
+  const { via, suolo, linea } = TEO;
   g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(6,3,6,.98)'; g.fill(suolo);
   neon(g, via, hsl(42, 100, 55), w, 0.5, false);
-  const linea = new Path2D(); linea.moveTo(-3, 0.15); linea.lineTo(3, 0.15); neon(g, linea, hsl(30, 100, 50), w, 0.5, false);
+  neon(g, linea, hsl(30, 100, 50), w, 0.5, false);
   // il fuoco divino e gli dèi (luci in cerchio)
   const F = [0.06, 0.31], salto1 = morbido(ts, 47.5, 48.5), salto2 = morbido(ts, 49, 50);
   const fiamma = 0.12 + 0.1 * morbido(ts, 42.5, 45) + 0.25 * (M.finestra(ts, 48.3, 49.2, 0.8) + M.finestra(ts, 49.8, 50.7, 0.8)) - 0.08 * morbido(ts, 52, 56);
@@ -329,7 +352,7 @@ function quintoSole(g, L, A, U, s, ts, w0v) {
   for (let i = 0; i < 9; i++) {
     const an = i / 9 * TAU + 0.3, sx = F[0] + Math.cos(an) * 0.34, sy = F[1] + Math.sin(an) * 0.07 + 0.03;
     let x = sx, y = sy, a = 1 - morbido(ts, 54.8, 56.5) * 0.8;
-    if (i === 0) { const prova = Math.abs(Math.sin(Math.max(0, ts - 44) * Math.PI / 0.75)) * (ts < 47.2 ? 0.55 : 0); x = lerp(sx, F[0], prova); y = lerp(sy, F[1], prova); }   // Tecciztecatl ci prova quattro volte e si ritrae
+    if (i === 0) { const prova = Math.abs(Math.sin(Math.max(0, ts - 44) * Math.PI / 0.75)) * (ts < 47 ? 0.55 : 0); x = lerp(sx, F[0], prova); y = lerp(sy, F[1], prova); }   // Tecciztecatl ci prova quattro volte e si ritrae
     if (i === 0 && salto2 > 0) { x = lerp(sx, F[0], salto2); y = lerp(sy, F[1], salto2) - Math.sin(salto2 * Math.PI) * 0.15; a *= 1 - morbido(ts, 49.7, 50); }
     if (i === 4 && salto1 > 0) { x = lerp(sx, F[0], salto1); y = lerp(sy, F[1], salto1) - Math.sin(salto1 * Math.PI) * 0.2; a *= 1 - morbido(ts, 48.2, 48.5); }   // Nanahuatzin, il piccolo, salta per primo
     const h = i === 0 ? 205 : i === 4 ? 42 : 170 + i * 15, r = i === 4 ? 0.016 : 0.022;
@@ -360,17 +383,32 @@ function glifo(p, P, i) {
     default: for (let j = 0; j <= 16; j++) { const u = j / 16, q = P(-0.7 + u * 1.4, 0.5 * Math.sin(u * TAU)); j ? p.lineTo(...q) : p.moveTo(...q); } c(0.75, 0, 0.12, 6);   // serpente
   }
 }
+// l'anello dei venti giorni e quello dei quadretti, a rotazione zero (si disegnano ruotati): preparati una volta sola
+const GIORNI = (() => { const p = new Path2D();
+  for (let i = 0; i < 20; i++) { const an = -Math.PI / 2 + i / 20 * TAU, rc = 0.2, b = 0.017, c = Math.cos(an), sn = Math.sin(an);
+    const P = (u, v) => [c * (rc - v * b) - sn * u * b, sn * (rc - v * b) + c * u * b];
+    glifo(p, P, i); p.moveTo(c * 0.172, sn * 0.172); p.lineTo(c * 0.228, sn * 0.228); }
+  return p; })();
+const QUADRETTI = (() => { const p = new Path2D();
+  for (let i = 0; i < 40; i++) { const an = i / 40 * TAU, c = Math.cos(an), sn = Math.sin(an), rc = 0.25;
+    for (const [u, v] of [[0, 0], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const x = c * (rc + v * 0.012) - sn * u * 0.012, y = sn * (rc + v * 0.012) + c * u * 0.012; p.moveTo(x + 0.0025, y); p.arc(x, y, 0.0025, 0, TAU); } }
+  return p; })();
+const ANELLI = new Map();
+let fondoPietra = null;   // lo sfondo sfumato, rifatto solo se cambia la tela
 function pietraSole(g, L, A, U, s, ts, w0v) {
   const z = lerp(2.4, 1, morbido(ts, 57, 62.5)) * lerp(1, 0.9, morbido(ts, 68, 71)), k = U * z;
   g.setTransform(1, 0, 0, 1, 0, 0);
-  const sf = g.createRadialGradient(L / 2, A / 2, 0, L / 2, A / 2, Math.max(L, A) * 0.7);
-  sf.addColorStop(0, hsl(20, 70, 8)); sf.addColorStop(0.5, hsl(300, 60, 4)); sf.addColorStop(1, hsl(250, 60, 2));
-  g.fillStyle = sf; g.fillRect(0, 0, L, A);
+  if (!fondoPietra || fondoPietra.L !== L || fondoPietra.A !== A || fondoPietra.g !== g) {
+    const sf = g.createRadialGradient(L / 2, A / 2, 0, L / 2, A / 2, Math.max(L, A) * 0.7);
+    sf.addColorStop(0, hsl(20, 70, 8)); sf.addColorStop(0.5, hsl(300, 60, 4)); sf.addColorStop(1, hsl(250, 60, 2));
+    fondoPietra = { L, A, g, sf };
+  }
+  g.fillStyle = fondoPietra.sf; g.fillRect(0, 0, L, A);
   M.vista(g, L, A, k, 0, 0);
   const w = w0v / k, ap = i => morbido(ts, 57.3 + i * 0.75, 58.6 + i * 0.75), T = s.t, pul = 1 + s.colpo * 0.06;
   g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(14,8,10,.9)'; g.beginPath(); g.arc(0, 0, 0.47, 0, TAU); g.fill();
   g.globalCompositeOperation = 'lighter'; luce(g, 0, 0, 0.9, 30, 0.2 + s.bassi * 0.2);
-  const anello = (r, h, a, wl = 1) => { const p = new Path2D(); p.arc(0, 0, r, 0, TAU); neon(g, p, hsl(h, 100, 58), w * wl, a, false); };
+  const anello = (r, h, a, wl = 1) => { let p = ANELLI.get(r); if (!p) { p = new Path2D(); p.arc(0, 0, r, 0, TAU); ANELLI.set(r, p); } neon(g, p, hsl(h, 100, 58), w * wl, a, false); };
   // il volto al centro: lingua a coltello d'ossidiana, orecchini, la fascia sulla fronte
   { const a = ap(0), v = new Path2D(), x = new Path2D();
     v.moveTo(-0.045, -0.04); v.lineTo(-0.012, -0.03); v.moveTo(0.045, -0.04); v.lineTo(0.012, -0.03);
@@ -392,17 +430,12 @@ function pietraSole(g, L, A, U, s, ts, w0v) {
     neon(g, p, hsl(178, 100, 55), w * 0.8, a * (0.7 + s.medi * 0.3), false);
     anello(0.17, 44, a * 0.8); }
   // l'anello dei venti giorni
-  { const a = ap(2), p = new Path2D(), r2 = -T * 0.05;
-    for (let i = 0; i < 20; i++) { const an = -Math.PI / 2 + i / 20 * TAU + r2, rc = 0.2, b = 0.017, c = Math.cos(an), sn = Math.sin(an);
-      const P = (u, v) => [c * (rc - v * b) - sn * u * b, sn * (rc - v * b) + c * u * b];
-      glifo(p, P, i); const d1 = [c * 0.172 - sn * 0.0, sn * 0.172]; p.moveTo(...d1); p.lineTo(c * 0.228, sn * 0.228); }
-    neon(g, p, hsl(44, 100, 60), w * 0.7, a * (0.65 + s.alti * 0.4), false);
+  { const a = ap(2);
+    g.save(); g.rotate(-T * 0.05); neon(g, GIORNI, hsl(44, 100, 60), w * 0.7, a * (0.65 + s.alti * 0.4), false); g.restore();
     anello(0.232, 355, a * 0.7); }
   // i quadretti con i cinque punti
-  { const a = ap(3), p = new Path2D(), r3 = T * 0.07;
-    for (let i = 0; i < 40; i++) { const an = i / 40 * TAU + r3, c = Math.cos(an), sn = Math.sin(an), rc = 0.25;
-      for (const [u, v] of [[0, 0], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const x = c * (rc + v * 0.012) - sn * u * 0.012, y = sn * (rc + v * 0.012) + c * u * 0.012; p.moveTo(x + 0.0025, y); p.arc(x, y, 0.0025, 0, TAU); } }
-    neon(g, p, hsl(178, 100, 60), w * 0.6, a * 0.8, false);
+  { const a = ap(3);
+    g.save(); g.rotate(T * 0.07); neon(g, QUADRETTI, hsl(178, 100, 60), w * 0.6, a * 0.8, false); g.restore();
     anello(0.268, 44, a * 0.7); }
   // i raggi del sole: otto grandi e otto piccoli
   { const a = ap(4), p = new Path2D(), r4 = -T * 0.03;
@@ -465,7 +498,7 @@ function fuocoNuovo(g, L, A, U, s, ts, w0v) {
   g.globalCompositeOperation = 'lighter';
   for (let j = 0; j < 16; j++) {
     const u = clamp((ts - 72) / 8 - j * 0.035, 0, 1); if (ts < 72 || u <= 0 || ts > 86.5) continue;
-    const [x, y] = SALITA(u); luce(g, x, y - 0.006, 0.012, 30, (0.7 + 0.3 * Math.sin(s.t * 9 + j)) * (u >= 1 ? 0.4 : 1));
+    const [x, y] = SALITA(u); luce(g, x, y - 0.006, 0.012, 30, (0.7 + 0.3 * Math.sin(s.t * 9 + j)) * lerp(1, 0.4, clamp((u - 0.97) / 0.03, 0, 1)) * (1 - morbido(ts, 85.5, 86.5)));
   }
   // il fuoco nuovo sulla vetta, poi le torce che corrono a portarlo in città
   M.fuoco(g, VETTA[0], VETTA[1] - 0.025, 0.08 * nuovo * (1 + 0.4 * M.finestra(ts, 80.5, 82, 1)), s.t, s, w, nuovo);
@@ -474,7 +507,7 @@ function fuocoNuovo(g, L, A, U, s, ts, w0v) {
   g.globalCompositeOperation = 'lighter';
   for (let j = 0; j < 10; j++) {
     const u = clamp((ts - 86) / 4.5 - j * 0.04, 0, 1); if (ts < 86 || u >= 1) continue;
-    const [x, y] = DISCESA(u); luce(g, x, y - 0.006, 0.014, 32, 0.9);
+    const [x, y] = DISCESA(u); luce(g, x, y - 0.006, 0.014, 32, 0.9 * (1 - morbido(u, 0.93, 1)));
   }
   // l'alba di un nuovo ciclo: il sole sorge dietro i vulcani con il «legame degli anni», 52 luci in cerchio
   const sole = morbido(ts, 94, 99.5);

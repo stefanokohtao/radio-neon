@@ -19,7 +19,7 @@
 'use strict';
 
 const SCENE = new Map();
-const TEMI = ['I miei video', 'Druidi', 'Miti e creature', 'Dèi e re antichi', 'Mesoamerica', 'Geometria sacra', 'Simboli antichi', 'Mistica', 'Psichedelia', 'Mondo marino', 'Mondo animale', 'Classici'];
+const TEMI = ['I miei video', 'Druidi', 'Miti e creature', 'Dèi e re antichi', 'Mesoamerica', 'Enigmi e invenzioni', 'Geometria sacra', 'Simboli antichi', 'Mistica', 'Psichedelia', 'Mondo marino', 'Mondo animale', 'Classici'];
 // facoltativi: lascia(st) quando la scena smette di vedersi; anteprimaVideo(tela) → Promise per le foto della galleria
 function scena(def) { SCENE.set(def.id, def); }
 

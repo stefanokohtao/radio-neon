@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prove automatiche delle storie dei visual e dei colori di Radio Neon. Esce con errore se qualcosa non va.
 
-Stanno in un file a parte da prova_radio.py perché simulare tutte le 33 storie richiede da solo più di un minuto
+Stanno in un file a parte da prova_radio.py perché simulare tutte le 37 storie richiede da solo più di un minuto
 (due radio di prova insieme, metà delle storie ciascuna).
 Cosa controlla (con una cartella dati temporanea, l'app costruita apposta e muta):
  1. ogni scena nuova, simulata dal primo all'ultimo secondo della sua storia (musica immaginaria, tela piccola,
@@ -56,7 +56,7 @@ def main():
             trame.update(e.get('trame') or {})
             errori += e.get('errori') if isinstance(e.get('errori'), list) else ['esito mancante: %s' % e.get('errore_lettura')]
         e = {'errori': errori}
-        controlla(len(provini) >= 33 and len(provini) == len(trame), 'storie simulate fino in fondo: %d su %d' % (len(provini), len(trame)))
+        controlla(len(provini) >= 37 and len(provini) == len(trame), 'storie simulate fino in fondo: %d su %d' % (len(provini), len(trame)))
         for id_, p in sorted(provini.items()):
             controlla(p.get('errori') == [] and p.get('momenti', 0) >= 14, 'storia di «%s» senza errori (%s momenti): %s' % (id_, p.get('momenti'), p.get('errori')))
             controlla(p.get('ms', 99) < LIMITE_MS, 'storia di «%s»: calcolo leggero, %s ms a fotogramma nell\'atto più pesante (picco %s)'

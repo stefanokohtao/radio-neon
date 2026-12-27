@@ -646,11 +646,16 @@ html.telefono body.solo-visual #visual .schermo { margin: 0; border-radius: 0; }
 <script src="/visual/psiche.js"></script>
 <script src="/visual/trance.js"></script>
 <script src="/visual/dei.js"></script>
-<script src="/visual/babilonia.js"></script>
 <script src="/visual/mesoamerica.js"></script>
 <script src="/visual/maya.js"></script>
 <script src="/visual/aztechi.js"></script>
 <script src="/visual/quetzal.js"></script>
+<script src="/visual/montezuma.js"></script>
+<script src="/visual/angkor.js"></script>
+<script src="/visual/lochness.js"></script>
+<script src="/visual/fate.js"></script>
+<script src="/visual/davinci.js"></script>
+<script src="/visual/anticitera.js"></script>
 <script src="/visual/video.js"></script>
 <script>
 'use strict';
@@ -1235,7 +1240,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'V') visualVicino(-1);
   else if (e.key === 'g' || e.key === 'G') $('galleria').classList.contains('on') ? chiudiGalleria() : apriGalleria();
   else if (e.key === 'f' || e.key === 'F') schermoIntero();
-  else if (e.key === 'Escape') { chiudiColori(); chiudiGalleria(); }
+  else if (e.key === 'Escape') { if (document.body.classList.contains('solo-visual') && !TELEFONO) { schermoIntero(); return; } chiudiColori(); chiudiGalleria(); }
 });
 
 // ---------------- visual ----------------
@@ -1269,9 +1274,19 @@ function schermoIntero() {
     if (window.Telefono) Telefono.tuttoSchermo(si);
     return;
   }
+  const app = window.webkit && webkit.messageHandlers && webkit.messageHandlers.finestra;
+  if (app) {   // sul Mac: il visual riempie la finestra e l'app mette la finestra a tutto schermo
+    const si = !document.body.classList.contains('solo-visual');
+    document.body.classList.toggle('solo-visual', si);
+    app.postMessage({ tuttoSchermo: si });
+    return;
+  }
   if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
   else (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
 }
+// l'app avvisa quando la finestra esce dal tutto schermo (tasto verde, menu, Esc): il visual torna al suo posto
+window.uscitaTuttoSchermo = () => document.body.classList.remove('solo-visual');
+window.entrataTuttoSchermo = () => {};
 $('schermoIntero').addEventListener('click', schermoIntero);
 
 // bande logaritmiche dallo spettro

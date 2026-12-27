@@ -239,16 +239,19 @@ scena({
     cielo.addColorStop(0, tinta(0)); cielo.addColorStop(0.6, tinta(1)); cielo.addColorStop(1, tinta(2));
     g.fillStyle = cielo; g.fillRect(0, 0, L, hy + 2);
     // le stelle girano attorno alla polare e lasciano la scia
-    const stelleA = 1 - alba * 0.97, cieloT = tn - 0.75 * clamp(tn - s.inizi[3], 0, s.durate[3]);
+    // (19/12/2026) dopo l'alba le stelle erano ancora disegnate al 3% (~500 luci e tre scie a ogni fotogramma, invisibili sul cielo del giorno):
+    // ora sfumano a zero entro la fine dell'atto V e negli atti VI e VII non si disegnano più
+    const stelleA = (1 - alba * 0.97) * (1 - fra(ts, 45, 47.5)), cieloT = tn - 0.75 * clamp(tn - s.inizi[3], 0, s.durate[3]);
     if (stelleA > 0.01) {
       const px = L * 0.3, py = hy * 0.3, D = Math.hypot(L, A), rot = -cieloT * 0.045, tl = (0.03 + 0.42 * fra(ts, 1, 22)) * (1 - 0.65 * ant);
-      g.save(); g.beginPath(); g.rect(0, 0, L, hy); g.clip();
+      // niente clip() qui (19/12/2026): colline e terra, opache, si dipingono dopo e coprono già tutto ciò che scende sotto l'orizzonte
       const scie = [new Path2D(), new Path2D(), new Path2D()];
       g.globalCompositeOperation = 'lighter';
       st.stelle.forEach((q, i) => {
         const r = q.r * D, a = q.a + rot, x = px + Math.cos(a) * r, y = py + Math.sin(a) * r;
         if (y - r * tl > hy + 10 || x < -r * tl || x > L + r * tl) return;
         scie[i % 3].moveTo(x, y); scie[i % 3].arc(px, py, r, a, a + tl);
+        if (y > hy + U * 0.02) return;   // la stella è già sotto le colline: si vede solo la scia
         luce(g, x, y, U * (0.003 + q.k * 0.005) * (1 + s.alti * 1.5 * q.k), q.h, stelleA * (0.4 + 0.6 * Math.abs(Math.sin(tn * (0.7 + q.k) + q.a * 9))));
       });
       luce(g, px, py, U * 0.03 * (1 + s.colpo * 0.3), 200, stelleA);
@@ -295,7 +298,6 @@ scena({
       }
       [215, 45, 280].forEach((h, j) => neonLeggero(g, scie[j], hsl(h, 90, 70), w * 0.5, stelleA * (0.4 + s.alti * 0.5)));
       g.globalCompositeOperation = 'source-over';
-      g.restore();
     }
     // la falce di luna che tramonta
     const lunaY = hy - U * 0.4 + U * 0.5 * fra(ts, 0, 42), lunaX = L * 0.8, m = U * 0.045;
@@ -545,7 +547,35 @@ scena({
       const anelli = new Path2D(); cerchio(anelli, sx, sy, R * 1.12); cerchio(anelli, sx, sy, R * 1.25);
       for (let i = 0; i < 24; i++) { const a = i / 24 * TAU - tn * 0.2, r0 = R * 1.35, r1 = R * (1.55 + 0.35 * s.v[(i * 2) % 48] + (i % 2) * 0.25); anelli.moveTo(sx + Math.cos(a) * r0, sy + Math.sin(a) * r0); anelli.lineTo(sx + Math.cos(a) * r1, sy + Math.sin(a) * r1); }
       neon(g, anelli, hsl(40 + 30 * Math.sin(tn * 0.5), 100, 62), w * 1.1, tk * (0.6 + s.medi * 0.6));
-      neon(g, p, hsl(28 + 40 * tk, 100, 70), w * 2, tk * (0.9 + s.colpo * 0.5));
+      // il triskele al neon (19/12/2026): le due passate larghe (le più care: una spirale stretta con tratti larghi ~40 px)
+      // si preparano su una tela e si ristampano ruotate; le due sottili si disegnano dal vivo come prima.
+      // La tela si rifà solo quando il triskele cresce (atto VI) o cambia grandezza di più del 2% (atto VII).
+      const fz = tk * (0.9 + s.colpo * 0.5), colT = hsl(28 + 40 * tk, 100, 70), Rb = R / (1 + s.bassi * 0.08), mT = Math.max(2, Math.ceil(64 * clamp(tk, 0, 1)));
+      let T = st.trisk;
+      if (!T || T.m !== mT || T.w !== w || Math.abs(Rb / T.R - 1) > 0.02) {
+        const mezzo = Math.ceil(0.9 * Rb + 7 * w + 4);
+        const c = T && T.c.width >= 2 * mezzo ? T.c : document.createElement('canvas');
+        if (c.width < 2 * mezzo) c.width = c.height = 2 * Math.ceil(mezzo * 1.15);
+        const x = c.getContext('2d'), h = c.width / 2, q = new Path2D();
+        x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, c.width, c.height);
+        triskele(q, h, h, Rb * 0.9, 0, tk);
+        // preparate con forza 1,5 (così si ristampano con forza fino a 1,5 senza arrivare al limite di globalAlpha)
+        x.globalCompositeOperation = 'lighter'; x.strokeStyle = colT;
+        x.globalAlpha = 0.09 * 1.5; x.lineWidth = w * 14; x.stroke(q);
+        x.globalAlpha = 0.22 * 1.5; x.lineWidth = w * 6; x.stroke(q);
+        T = st.trisk = { c, m: mT, w, R: Rb };
+      }
+      if (fz > 0.01) {
+        g.save();
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, fz / 1.5);
+        g.translate(sx, sy); g.rotate(rot); g.scale(R / T.R, R / T.R);
+        g.drawImage(T.c, -T.c.width / 2, -T.c.width / 2);
+        g.restore();
+        g.globalCompositeOperation = 'lighter'; g.strokeStyle = colT;
+        g.globalAlpha = Math.min(1, 0.85 * fz); g.lineWidth = w * 2; g.stroke(p);
+        g.strokeStyle = 'rgba(255,255,255,.6)'; g.globalAlpha = Math.min(1, 0.55 * fz); g.lineWidth = w * 0.8; g.stroke(p);
+        g.globalAlpha = 1;
+      }
       g.globalCompositeOperation = 'lighter';
       for (let j = 0; j < 3; j++) { const a = rot + j * TAU / 3; luce(g, sx + Math.cos(a) * R * 0.5, sy + Math.sin(a) * R * 0.5, R * 0.16 * (1 + s.colpo * 0.6), 50, tk * 0.7); }
       luce(g, sx, sy, R * 0.12 * (1 + s.colpo), 60, tk);
@@ -834,11 +864,14 @@ scena({
       g.globalCompositeOperation = 'source-over';
     }
     // la foresta lontana e la terra
-    const cima = [];
-    for (let i = 0; i <= 60; i++) cima.push([i / 60 * L, hy - U * (0.07 + 0.07 * rumore(i * 0.45, 7) + 0.03 * Math.abs(Math.sin(i * 1.7)))]);
-    const fl = new Path2D(); linea(fl, cima); fl.lineTo(L, hy + 2); fl.lineTo(0, hy + 2); fl.closePath();
-    g.fillStyle = hsl(232, 40, 5 + 4 * luna); g.fill(fl);
-    const cl = new Path2D(); linea(cl, cima); neon(g, cl, hsl(210, 70, 65), w * 0.6, 0.15 + 0.35 * luna, false);
+    if (st.cimaL !== L || st.cimaA !== A) {   // il profilo dipende solo dalla grandezza della tela: si prepara una volta
+      const cima = [];
+      for (let i = 0; i <= 60; i++) cima.push([i / 60 * L, hy - U * (0.07 + 0.07 * rumore(i * 0.45, 7) + 0.03 * Math.abs(Math.sin(i * 1.7)))]);
+      st.fl = new Path2D(); linea(st.fl, cima); st.fl.lineTo(L, hy + 2); st.fl.lineTo(0, hy + 2); st.fl.closePath();
+      st.cl = new Path2D(); linea(st.cl, cima); st.cimaL = L; st.cimaA = A;
+    }
+    g.fillStyle = hsl(232, 40, 5 + 4 * luna); g.fill(st.fl);
+    neon(g, st.cl, hsl(210, 70, 65), w * 0.6, 0.15 + 0.35 * luna, false);
     const terra = g.createLinearGradient(0, hy, 0, A);
     terra.addColorStop(0, hsl(235, 35, 6 + 3 * luna)); terra.addColorStop(1, hsl(245, 40, 2));
     g.fillStyle = terra; g.fillRect(0, hy, L, A - hy);
@@ -852,7 +885,7 @@ scena({
 
     // i tronchi del bosco (quelli dietro la quercia, poi la quercia, poi quelli davanti)
     // (raccolti in fasce di profondità dello stesso colore: un solo riempimento e un solo tratto per fascia)
-    const tronchi = lista => {
+    const tronchi = (lista, alfa = 1) => {
       const fasce = [];
       for (const q of lista) {
         const p0 = P(q.X, 0, q.Z); if (!p0) continue;
@@ -866,11 +899,12 @@ scena({
       for (let f = 5; f >= 0; f--) {
         const b = fasce[f]; if (!b) continue;
         const nb = (f + 0.5) / 6;
-        g.fillStyle = hsl(230, 30, 3 + nb * 11 + luna * nb * 4); g.fill(b.p);
-        g.strokeStyle = hsl(205, 80, 72, (0.12 + 0.38 * luna) * (1 - nb * 0.6)); g.lineWidth = Math.max(1, Math.min(b.lw, U * 0.004)); g.stroke(b.l);
+        g.globalAlpha = alfa; g.fillStyle = hsl(230, 30, 3 + nb * 11 + luna * nb * 4); g.fill(b.p);
+        g.strokeStyle = hsl(205, 80, 72, (0.12 + 0.38 * luna) * (1 - nb * 0.6)); g.lineWidth = Math.max(1, Math.min(b.lw, U * 0.004)); g.globalAlpha = alfa; g.stroke(b.l); g.globalAlpha = 1;
       }
     };
-    if (uomo < 1) tronchi(st.tronchi.filter(q => q.Z > Zo));
+    // quando arriva l'Uomo Verde i tronchi dietro la quercia sfumano (prima sparivano di colpo a volto formato)
+    if (uomo < 1) tronchi(st.tronchi.filter(q => q.Z > Zo), 1 - uomo);
 
     // la quercia
     const lw = 1 / kO, frontR = (ts - 34.2) * 0.85, frontT = (ts - 37.2) * 0.8;
@@ -884,17 +918,29 @@ scena({
     }
     // la chioma: prima il bordo poi il pieno, così resta acceso solo il contorno esterno.
     // Ogni ciuffo si disegna una volta sola: spento (dietro o davanti ai rami) oppure acceso dalla luce che sale.
-    const hc = 150 - 40 * uomo, dietro = new Path2D(), davanti = new Path2D(), accesi = [new Path2D(), new Path2D(), new Path2D()];
-    let nAcc = 0; const lumi = [];
+    // (le forme della chioma si ricostruiscono solo quando cambia qualcosa: quali ciuffi si vedono, quali sono accesi, le stagioni)
+    const hc = 150 - 40 * uomo;
+    let nAcc = 0, firma = ''; const lumi = [], tipo = [];
     Q.ciuffi.forEach((c, i) => {
+      tipo[i] = -1;
       const sx = ox + c[0] * kO, sy = oy - c[1] * kO, sr = c[2] * 1.5 * kO;   // fuori dallo schermo non si disegna
       if (sx + sr < 0 || sx - sr > L || sy + sr < 0 || sy - sr > A) return;
       // nelle stagioni la chioma cade e rinasce, un ciuffo dopo l'altro
       const kq = fogl >= 1 ? 1 : clamp(fogl * 1.7 - hash(i * 5.3) * 0.7, 0, 1);
       if (kq < 0.05) return;
-      const cc = kq < 1 ? [c[0], c[1], c[2] * kq, c[3], c[4]] : c;
-      if (c[3] < frontT) { chioma(accesi[i % 3], cc, i); nAcc++; if (i % 3 === 0) lumi.push(c); } else chioma(i % 3 ? dietro : davanti, cc, i);
+      if (c[3] < frontT) { tipo[i] = i % 3; nAcc++; if (i % 3 === 0) lumi.push(c); } else tipo[i] = i % 3 ? 3 : 4;
     });
+    if (fogl >= 1) firma = tipo.join(',');
+    if (fogl < 1 || firma !== st.chiomaFirma) {
+      const pp = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()];   // accesi (tre gruppi), dietro, davanti
+      Q.ciuffi.forEach((c, i) => {
+        if (tipo[i] < 0) return;
+        const kq = fogl >= 1 ? 1 : clamp(fogl * 1.7 - hash(i * 5.3) * 0.7, 0, 1);
+        chioma(pp[tipo[i]], kq < 1 ? [c[0], c[1], c[2] * kq, c[3], c[4]] : c, i);
+      });
+      st.chiomaP = pp; st.chiomaFirma = fogl >= 1 ? firma : null;
+    }
+    const accesi = st.chiomaP.slice(0, 3), dietro = st.chiomaP[3], davanti = st.chiomaP[4];
     // il contorno: una riga sottile (l'alone largo costava troppo); i ciuffi accesi hanno in più dei bagliori
     const bordo = (p, col, a) => { g.globalCompositeOperation = 'lighter'; g.strokeStyle = col; g.globalAlpha = Math.min(1, 0.9 * a); g.lineWidth = w * lw * 1.4; g.stroke(p); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
     bordo(dietro, hsl(200, 70, 62), 0.25 + 0.4 * luna);
@@ -1112,7 +1158,7 @@ scena({
     st.lucciole.forEach((q, i) => {
       let X = q.X + Math.sin(tn * 0.5 + q.f) * 0.5, Y = q.Y + Math.sin(tn * 0.7 + q.f * 2) * 0.3, Z = q.Z + Math.cos(tn * 0.4 + q.f) * 0.5;
       const a = q.f + tn * (0.15 + q.k * 0.2), rr = 1.4 + q.k * 1.8;
-      const gx = Math.cos(a) * rr, gy = (uomo > 0 ? 1.95 : 2.4) + Math.sin(a * 1.3) * (uomo > 0 ? 1.2 : 1.6), gz = Zo - 0.6 + Math.sin(a) * 0.8;
+      const gx = Math.cos(a) * rr, gy = lerp(2.4, 1.95, uomo) + Math.sin(a * 1.3) * lerp(1.6, 1.2, uomo), gz = Zo - 0.6 + Math.sin(a) * 0.8;
       const kk = Math.max(raduna, uomo);
       X = lerp(X, gx, kk); Y = lerp(Y, gy, kk); Z = lerp(Z, gz, kk);
       const p = P(X, Y, Z); if (!p || p[0] < -50 || p[0] > L + 50 || p[1] < -50 || p[1] > A + 50) return;
@@ -1278,11 +1324,24 @@ scena({
     const Z = U * z, w = Math.max(1, U * 0.0022) / Z, alto = -A / 2 / Z + fy, basso = A / 2 / Z + fy, lato = L / 2 / Z;
     // cielo (in pixel): sale di colore mentre la camera sale
     const sali = fra(ts, 35, 39);
-    const cielo = g.createLinearGradient(0, 0, 0, A);
-    cielo.addColorStop(0, misto([250, 70, 4], [265, 75, 7], sali)); cielo.addColorStop(1, misto([270, 60, 16], [300, 60, 14], sali));
-    g.fillStyle = cielo; g.fillRect(0, 0, L, A);
+    // sfondo e nubi: quando stanno fermi (quasi sempre) si dipingono una volta su una tela e si ristampano
+    const dipingiCielo = c => {
+      const cielo = c.createLinearGradient(0, 0, 0, A);
+      cielo.addColorStop(0, misto([250, 70, 4], [265, 75, 7], sali)); cielo.addColorStop(1, misto([270, 60, 16], [300, 60, 14], sali));
+      c.fillStyle = cielo; c.fillRect(0, 0, L, A);
+      c.globalCompositeOperation = 'lighter';
+      for (const [x, y, k] of st.nubi) alone(c, x * L, ((y * 1.4 - fy * 0.35) % 1.4 - 0.2) * A, U * (0.3 + k * 0.4), U * (0.2 + k * 0.2), [280, 200, 320][Math.floor(k * 3)], 0.12);
+      c.globalCompositeOperation = 'source-over';
+    };
+    const chiaveCielo = L + 'x' + A + '|' + fy + '|' + sali;
+    if (st.cieloK !== chiaveCielo && st.cieloUlt === chiaveCielo) {   // fermo da due fotogrammi: si prepara la tela
+      if (!st.cieloC) st.cieloC = document.createElement('canvas');
+      st.cieloC.width = L; st.cieloC.height = A;
+      dipingiCielo(st.cieloC.getContext('2d')); st.cieloK = chiaveCielo;
+    }
+    if (st.cieloK === chiaveCielo) g.drawImage(st.cieloC, 0, 0); else dipingiCielo(g);   // in movimento: si dipinge dal vivo
+    st.cieloUlt = chiaveCielo;
     g.globalCompositeOperation = 'lighter';
-    for (const [x, y, k] of st.nubi) alone(g, x * L, ((y * 1.4 - fy * 0.35) % 1.4 - 0.2) * A, U * (0.3 + k * 0.4), U * (0.2 + k * 0.2), [280, 200, 320][Math.floor(k * 3)], 0.12);
     for (const [x, y, k] of st.stelle) luce(g, x * L, (((y * 1.5 - fy * 0.5) % 1.5 + 1.5) % 1.5 - 0.25) * A, U * 0.004 * (0.4 + k), 200 + k * 100, 0.3 + 0.5 * Math.abs(Math.sin(tn * (0.6 + k) + k * 30)));
     g.globalCompositeOperation = 'source-over';
 
@@ -1296,11 +1355,15 @@ scena({
     // tutto ciò che si specchia nel lago
     const scena0 = (fz) => {
       // la riva lontana: colline, il boschetto sacro, tre pietre
-      const rv = new Path2D(); rv.moveTo(-lato - 0.1, yw);
-      for (let i = 0; i <= 40; i++) { const x = -lato + i / 40 * 2 * lato; rv.lineTo(x, yw - 0.03 - 0.05 * Math.pow(rumore(i * 0.25 + 5, 2), 2)); }
-      rv.lineTo(lato + 0.1, yw); rv.closePath();
-      for (let i = 0; i < 9; i++) { const x = -lato * 0.85 + hash(i + 20) * lato * 0.55 + (i > 4 ? lato * 1.05 : 0), h = 0.05 + hash(i + 31) * 0.06, rr = 0.025 + hash(i + 5) * 0.02; rv.moveTo(x - 0.004, yw - 0.02); rv.lineTo(x - 0.004, yw - h); rv.arc(x, yw - h - rr * 0.7, rr, Math.PI / 2 + 0.2, Math.PI / 2 - 0.2 + TAU); rv.lineTo(x + 0.004, yw - 0.02); rv.closePath(); }
-      for (const x of [-0.42, -0.36, 0.4]) rv.rect(x, yw - 0.075, 0.018, 0.06);
+      let rv = st.riva;   // dipende solo da «lato»: si rifà solo quando la camera cambia
+      if (st.rivaL !== lato) {
+        rv = new Path2D(); rv.moveTo(-lato - 0.1, yw);
+        for (let i = 0; i <= 40; i++) { const x = -lato + i / 40 * 2 * lato; rv.lineTo(x, yw - 0.03 - 0.05 * Math.pow(rumore(i * 0.25 + 5, 2), 2)); }
+        rv.lineTo(lato + 0.1, yw); rv.closePath();
+        for (let i = 0; i < 9; i++) { const x = -lato * 0.85 + hash(i + 20) * lato * 0.55 + (i > 4 ? lato * 1.05 : 0), h = 0.05 + hash(i + 31) * 0.06, rr = 0.025 + hash(i + 5) * 0.02; rv.moveTo(x - 0.004, yw - 0.02); rv.lineTo(x - 0.004, yw - h); rv.arc(x, yw - h - rr * 0.7, rr, Math.PI / 2 + 0.2, Math.PI / 2 - 0.2 + TAU); rv.lineTo(x + 0.004, yw - 0.02); rv.closePath(); }
+        for (const x of [-0.42, -0.36, 0.4]) rv.rect(x, yw - 0.075, 0.018, 0.06);
+        st.riva = rv; st.rivaL = lato;
+      }
       g.fillStyle = hsl(255, 40, 7); g.fill(rv);
       neon(g, rv, hsl(280, 80, 60), w * 0.6, fz * 0.3, false);
       // fasci di luce dietro l'Awen
@@ -1451,9 +1514,17 @@ scena({
       const bg = g.createLinearGradient(0, piedi[1] - bk, 0, piedi[1]);
       bg.addColorStop(0, hsl(255, 60, 18, 0.9 * ka)); bg.addColorStop(1, hsl(285, 60, 10, 0.55 * ka));
       g.fillStyle = bg; g.fill(bp);
-      g.save(); g.clip(bp); g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 40; i++) luce(g, piedi[0] + (hash(i + 500) - 0.5) * bk * 0.55, piedi[1] - hash(i + 600) * bk * 0.95, bk * 0.012 * (1 + s.v[i % 48] * 2), 200 + i * 4, 0.7 * ka);
-      g.restore();
+      // (luce dentro un clip è lenta: le stelle tutte dentro il mantello si disegnano senza clip, solo quelle sul bordo con il clip)
+      const pp = st.pp || (st.pp = document.createElement('canvas').getContext('2d')), bordo = [];
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 40; i++) {
+        const x = piedi[0] + (hash(i + 500) - 0.5) * bk * 0.55, y = piedi[1] - hash(i + 600) * bk * 0.95, r = bk * 0.012 * (1 + s.v[i % 48] * 2);
+        let tutta = pp.isPointInPath(bp, x, y);
+        for (let j = 0; j < 8 && tutta; j++) tutta = pp.isPointInPath(bp, x + Math.cos(j * TAU / 8) * r * 1.1, y + Math.sin(j * TAU / 8) * r * 1.1);
+        if (tutta) luce(g, x, y, r, 200 + i * 4, 0.7 * ka); else bordo.push([x, y, r, 200 + i * 4]);
+      }
+      if (bordo.length) { g.save(); g.clip(bp); for (const [x, y, r, h] of bordo) luce(g, x, y, r, h, 0.7 * ka); g.restore(); }
+      g.globalCompositeOperation = 'source-over';
       neon(g, bp, hsl(260, 90, 75), w * 1.1, 0.75 * ka, false);
       // il volto nell'ombra del cappuccio, con gli occhi e la barba di luce
       const vo = Qb(-0.07, -0.8), fv = new Path2D();
@@ -1564,23 +1635,33 @@ const CORNA = (() => {
 })();
 // disegna le corna: radice (x,y) in unità, scala k, m = 1 verso destra / -1 verso sinistra; cresci 0-1; foglie 0-1.
 // Sono di osso: ogni tratto è curvo, si assottiglia, ha i solchi per il lungo e un lato in luce
+// L'osso dipende solo da posto, scala, verso, crescita e giro: quando le corna stanno ferme i suoi tracciati si riusano (CORNA_OSSA)
+const CORNA_OSSA = new Map();
 function corna(g, x, y, k, m, cresci, foglieK, w, s, ts, forza, hue, giro = 0, scuro = 0) {
   if (forza <= 0.01) return [];
-  const osso = new Path2D(), nodi = new Path2D(), luceP = new Path2D(), solchi = new Path2D(), punta = new Path2D(), punte = [], c = Math.cos(giro), sn = Math.sin(giro);
+  const punte = [], c = Math.cos(giro), sn = Math.sin(giro);
   const R = (u, v) => [x + (u * c - v * sn) * k * m, y + (u * sn * m * m + v * c) * k], largo = n => 0.021 * Math.pow(Math.max(0.05, 1 - n / 7.2), 1.15);
-  CORNA.seg.forEach(([x1, y1, x2, y2, n], i) => {
-    const f = clamp(cresci * 8 - n, 0, 1);
-    if (f <= 0) return;
-    const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l, piega = (n < 2 ? 0.09 : 0.14) * l * (i % 3 ? -1 : 1), P = [];
-    for (let j = 0; j <= 7; j++) {
-      const t = j / 7 * f, b = 4 * t * (1 - t) * piega * 0.5, q = lerp(largo(n), largo(n + 1.1), t) * (n ? 1 : 1 + 0.5 * Math.exp(-t * 14)) * (f < 1 ? lerp(1, 0.15, j / 7) : 1) + 0.0012 * Math.sin(t * 40 + i * 2) * (n < 3 ? 1 : 0);
-      P.push([x1 + dx * t + nx * b, y1 + dy * t + ny * b, q]);
-    }
-    const lato = v => P.map(([a, b, q]) => R(a + nx * q * v, b + ny * q * v)), A = lato(1), B = lato(-1);
-    linea(osso, A.concat(B.slice().reverse())); osso.closePath();
-    if (n < 5) { linea(solchi, lato(0.45)); linea(solchi, lato(-0.1)); linea(luceP, lato(-0.82)); } else linea(punta, lato(0));
-    const e = P[7], E = R(e[0], e[1]), re = e[2] * k; nodi.moveTo(E[0] + re, E[1]); nodi.arc(E[0], E[1], re, 0, TAU);
-  });
+  const chiaveOsso = [x, y, k, m, cresci, giro].join();
+  let ossa = CORNA_OSSA.get(chiaveOsso);
+  if (!ossa) {
+    const osso = new Path2D(), nodi = new Path2D(), luceP = new Path2D(), solchi = new Path2D(), punta = new Path2D();
+    CORNA.seg.forEach(([x1, y1, x2, y2, n], i) => {
+      const f = clamp(cresci * 8 - n, 0, 1);
+      if (f <= 0) return;
+      const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l, piega = (n < 2 ? 0.09 : 0.14) * l * (i % 3 ? -1 : 1), P = [];
+      for (let j = 0; j <= 7; j++) {
+        const t = j / 7 * f, b = 4 * t * (1 - t) * piega * 0.5, q = lerp(largo(n), largo(n + 1.1), t) * (n ? 1 : 1 + 0.5 * Math.exp(-t * 14)) * (f < 1 ? lerp(1, 0.15, j / 7) : 1) + 0.0012 * Math.sin(t * 40 + i * 2) * (n < 3 ? 1 : 0);
+        P.push([x1 + dx * t + nx * b, y1 + dy * t + ny * b, q]);
+      }
+      const lato = v => P.map(([a, b, q]) => R(a + nx * q * v, b + ny * q * v)), A = lato(1), B = lato(-1);
+      linea(osso, A.concat(B.slice().reverse())); osso.closePath();
+      if (n < 5) { linea(solchi, lato(0.45)); linea(solchi, lato(-0.1)); linea(luceP, lato(-0.82)); } else linea(punta, lato(0));
+      const e = P[7], E = R(e[0], e[1]), re = e[2] * k; nodi.moveTo(E[0] + re, E[1]); nodi.arc(E[0], E[1], re, 0, TAU);
+    });
+    if (CORNA_OSSA.size > 24) CORNA_OSSA.clear();
+    CORNA_OSSA.set(chiaveOsso, ossa = { osso, nodi, luceP, solchi, punta });
+  }
+  const { osso, nodi, luceP, solchi, punta } = ossa;
   const lj = g.lineJoin, lc = g.lineCap; g.lineJoin = g.lineCap = 'round';
   g.globalCompositeOperation = 'lighter';   // l'alone: luci sfumate lungo l'osso
   CORNA.seg.forEach(([x1, y1, x2, y2, n]) => { if (cresci * 8 - n < 0.5) return; for (const t of [0.25, 0.75]) { const q = R(lerp(x1, x2, t), lerp(y1, y2, t)); luce(g, q[0], q[1], k * (0.1 - n * 0.008), hue, 0.14 * forza * (0.7 + s.bassi)); } });
@@ -1665,22 +1746,37 @@ const CERVO = {
 // [anca x, anca y, sfasamento, osso alto, osso basso, lato del ginocchio, vicina?]
 const CERVO_ZAMPE = [[0.36, -0.68, 0.75, 0.34, 0.36, 1, 1], [-0.4, -0.7, 0.5, 0.36, 0.38, -1, 1], [0.36, -0.68, 0.25, 0.34, 0.36, 1, 0], [-0.4, -0.7, 0, 0.36, 0.38, -1, 0]];
 const largoZampa = (t, dietro) => chiave(t, dietro ? [[0, 0.3], [0.4, 0.23], [0.8, 0.105], [1, 0.082], [1.2, 0.052], [1.7, 0.044], [1.87, 0.058], [2, 0.042]] : [[0, 0.19], [0.4, 0.125], [0.85, 0.07], [1, 0.074], [1.18, 0.047], [1.7, 0.04], [1.87, 0.055], [2, 0.04]]);
-let cervoFatto = null;
-function cervoPreparato() {
-  if (cervoFatto) return cervoFatto;
+// I disegni pesanti (cervo, dio, bestie) si preparano A PEZZI: ogni lavoro è un elenco di passi; la scena ne fa uno ogni
+// tanto durante l'atto I (vedi «PREPARA_CERVO»), così non c'è più un fotogramma da 100-250 ms. Se un disegno serve prima
+// (salti con --al), «finisci» fa subito i passi che mancano: il risultato è identico.
+// (l'ultimo passo restituisce il disegno pronto)
+function aPezzi(passi) { return { passi, i: 0, esito: null }; }
+function unPasso(L) { if (L.esito !== null) return false; const r = L.passi[L.i++](); if (L.i >= L.passi.length) L.esito = r; return true; }
+function finisci(L) { while (unPasso(L)); return L.esito; }
+const cervoLavoro = (() => {
   const luna = [0.45, -0.8, 0.42], taglio = [-0.95, 0.25, 0.1], fai = (pts, R, vol, o) => { const poly = scuCurva(pts, 5), ril = scuRilievo(poly, R, vol, o.celle || 130); return { poly, peli: scuPelo(ril, { luce: luna, taglio, versi: CERVO.versi, ...o }) }; };
-  const corpo = fai(CERVO.corpo, 0.2, CERVO.volumi, { n: 7200, lun: 0.048, forza: 1.06, arruffa: 0.3, lunghi: (x, y) => x > 0.95 ? 0.5 : x > 0.5 && y > -1.15 + (x - 0.5) * 0.4 && y < -0.65 ? 1.9 : 1 });
-  const orecchie = CERVO.orecchie.map((o, i) => fai(o, 0.04, [[0.68 + i * 0.05, -1.46 - i * 0.07, 0.09, 0.016, -0.03, 0.5]], { n: 150, lun: 0.045, forza: i ? 0.6 : 1.1, celle: 50, versi: [[0.7, -1.47, -1, -0.5]] }));
-  const coda = fai(CERVO.coda, 0.05, [], { n: 150, lun: 0.06, forza: 1.1, celle: 50, versi: [[-0.57, -0.8, -0.3, 1]] });
-  // i peli delle zampe: quanto lungo l'osso (0-2), di traverso (-1, 1), lunghezza, livello
-  const r = caso(88), zampe = Array.from({ length: 460 }, () => { const t = Math.pow(r(), 1.15) * 1.97, v = (r() * 2 - 1) * 0.97, l = Math.max(0, 0.3 + 0.75 * Math.sqrt(1 - v * v) * (0.62 + 0.55 * v)) * (0.75 + 0.45 * r()); return [t, v, (0.05 + 0.05 * r()) * (t > 1 ? 1 : 0.9), clamp(Math.floor(l * 6), 0, 5)]; });
-  return cervoFatto = { corpo, orecchie, coda, zampe };
-}
-function cervoBianco(g, T, s, w, p, amp, testa, alfa, ts) {
-  const C = cervoPreparato(), passo = 0.42 * amp, zoccoli = [], u1 = T(0, 0), u2 = T(1, 0), k = Math.hypot(u2[0] - u1[0], u2[1] - u1[1]), wp = Math.max(0.0036 * k, w * 0.45), tinta = 212;
+  const oCorpo = { n: 7200, lun: 0.048, forza: 1.06, arruffa: 0.3, lunghi: (x, y) => x > 0.95 ? 0.5 : x > 0.5 && y > -1.15 + (x - 0.5) * 0.4 && y < -0.65 ? 1.9 : 1 };
+  let poly, ril, corpo;
+  return aPezzi([
+    () => { poly = scuCurva(CERVO.corpo, 5); ril = scuRilievo(poly, 0.2, CERVO.volumi, 130); },
+    () => { corpo = { poly, peli: scuPelo(ril, { luce: luna, taglio, versi: CERVO.versi, ...oCorpo }) }; },
+    () => {
+      const orecchie = CERVO.orecchie.map((o, i) => fai(o, 0.04, [[0.68 + i * 0.05, -1.46 - i * 0.07, 0.09, 0.016, -0.03, 0.5]], { n: 150, lun: 0.045, forza: i ? 0.6 : 1.1, celle: 50, versi: [[0.7, -1.47, -1, -0.5]] }));
+      const coda = fai(CERVO.coda, 0.05, [], { n: 150, lun: 0.06, forza: 1.1, celle: 50, versi: [[-0.57, -0.8, -0.3, 1]] });
+      // i peli delle zampe: quanto lungo l'osso (0-2), di traverso (-1, 1), lunghezza, livello
+      const r = caso(88), zampe = Array.from({ length: 460 }, () => { const t = Math.pow(r(), 1.15) * 1.97, v = (r() * 2 - 1) * 0.97, l = Math.max(0, 0.3 + 0.75 * Math.sqrt(1 - v * v) * (0.62 + 0.55 * v)) * (0.75 + 0.45 * r()); return [t, v, (0.05 + 0.05 * r()) * (t > 1 ? 1 : 0.9), clamp(Math.floor(l * 6), 0, 5)]; });
+      return { corpo, orecchie, coda, zampe };
+    },
+  ]);
+})();
+function cervoPreparato() { return finisci(cervoLavoro); }
+// mem (facoltativo): quando il cervo e la camera restano fermi per due fotogrammi di fila, le sue parti (senza gli orli
+// di luce, che seguono la musica) si disegnano una volta su tre tele grandi quanto lui e poi si ristampano pixel per pixel.
+function cervoBianco(g, T, s, w, p, amp, testa, alfa, ts, mem) {
+  const C = cervoPreparato(), passo = 0.42 * amp, u1 = T(0, 0), u2 = T(1, 0), k = Math.hypot(u2[0] - u1[0], u2[1] - u1[1]), wp = Math.max(0.0036 * k, w * 0.45), tinta = 212;
   const M = (x, y) => T(x, y, testa), Mt = (x, y) => T(x, y, true);
-  g.save(); g.globalAlpha = alfa; g.lineJoin = 'round';
-  const zampa = ([hx, hy, off, l1, l2, lato, vicina]) => {
+  // le zampe: prima la geometria (serve anche per gli zoccoli), poi il disegno
+  const zampe = CERVO_ZAMPE.map(([hx, hy, off, l1, l2, lato, vicina]) => {
     const q = (p + off) % 1; let fx, fy;
     if (q < 0.6) { fx = passo / 2 - (q / 0.6) * passo; fy = 0; } else { const u = (q - 0.6) / 0.4; fx = -passo / 2 + u * passo; fy = -0.1 * Math.sin(Math.PI * u) * amp; }
     const dietro = hx < 0, F = [hx + fx, fy], Fa = [F[0], F[1] - 0.045], K = ginocchio(hx, hy, Fa[0], Fa[1], l1, l2 - 0.045, lato);
@@ -1690,22 +1786,56 @@ function cervoBianco(g, T, s, w, p, amp, testa, alfa, ts) {
       return T(x + Math.sin(ang) * l, y - Math.cos(ang) * l);
     };
     const sx = [], dx = []; for (let i = 0; i <= 20; i++) { sx.push(punto(i / 10, 1)); dx.push(punto(i / 10, -1)); }
-    const forma = new Path2D(); linea(forma, sx.concat(dx.reverse())); forma.closePath();
-    g.globalAlpha = alfa; g.fillStyle = hsl(222, 45, vicina ? 17 : 11); g.fill(forma);
+    return { q, vicina, punto, bordo: sx.concat(dx.reverse()), P: (a, b) => T(F[0] + a, F[1] + b) };
+  });
+  const ordine = zampe.map(z => [z.P(0, 0), z.vicina, z.q < 0.6]);
+  const zampa = (gg, { vicina, punto, bordo, P }) => {
+    const forma = new Path2D(); linea(forma, bordo); forma.closePath();
+    gg.globalAlpha = alfa; gg.fillStyle = hsl(222, 45, vicina ? 17 : 11); gg.fill(forma);
     const gr = Array.from({ length: 6 }, () => new Path2D());
     for (const [t, v, l, liv] of C.zampe) { const a = punto(t, v), b = punto(Math.min(2, t + l), v * 0.98); const q2 = gr[vicina ? liv : Math.max(0, liv - 2)]; q2.moveTo(a[0], a[1]); q2.lineTo(b[0], b[1]); }
-    gr.forEach((q2, i) => { g.strokeStyle = scuColore(tinta, i, 45); g.lineWidth = wp; g.stroke(q2); });
-    const z = new Path2D(), c = M(0, 0), P = (a, b) => T(F[0] + a, F[1] + b);   // lo zoccolo fesso, scuro e lucido
+    gr.forEach((q2, i) => { gg.strokeStyle = scuColore(tinta, i, 45); gg.lineWidth = wp; gg.stroke(q2); });
+    const z = new Path2D();   // lo zoccolo fesso, scuro e lucido
     linea(z, [P(-0.028, -0.055), P(0.022, -0.062), P(0.05, -0.004), P(0.045, 0), P(-0.022, 0)]); z.closePath();
-    g.fillStyle = '#0b1226'; g.fill(z); g.strokeStyle = hsl(205, 60, vicina ? 74 : 40); g.lineWidth = wp * 0.8; g.stroke(z);
-    zoccoli.push([P(0, 0), vicina, q < 0.6]);
+    gg.fillStyle = '#0b1226'; gg.fill(z); gg.strokeStyle = hsl(205, 60, vicina ? 74 : 40); gg.lineWidth = wp * 0.8; gg.stroke(z);
   };
-  const giro = CERVO_ZAMPE.map((z, i) => [z, i]).sort((a, b) => a[0][6] - b[0][6]), ordine = [];
-  for (const [z, i] of giro) { zampa(z); ordine[i] = zoccoli[zoccoli.length - 1]; }
-  const parte = ({ poly, peli }, fondo, orlo, TT) => { g.globalAlpha = alfa; g.fillStyle = fondo; g.fill(scuCammino(poly, TT)); scuStampaPelo(g, peli, tinta, 268, wp, TT, 42); if (orlo) { g.save(); scuOrlo(g, poly, [[0.45, -0.8, 195, orlo * alfa], [-1, 0.2, 275, orlo * alfa * 0.6]], wp * 1.5, TT); g.restore(); } };
-  parte(C.orecchie[1], hsl(222, 45, 8), 0.4, Mt); parte(C.coda, hsl(222, 45, 12), 0.5, Mt);
-  parte(C.corpo, hsl(222, 42, 13), 0.75 + s.bassi * 0.35, Mt);
-  parte(C.orecchie[0], hsl(222, 45, 12), 0.6, Mt);
+  const parte = (gg, { poly, peli }, fondo) => { gg.globalAlpha = alfa; gg.fillStyle = fondo; gg.fill(scuCammino(poly, Mt)); scuStampaPelo(gg, peli, tinta, 268, wp, Mt, 42); };
+  const orlo = ({ poly }, forza) => { g.save(); scuOrlo(g, poly, [[0.45, -0.8, 195, forza * alfa], [-1, 0.2, 275, forza * alfa * 0.6]], wp * 1.5, Mt); g.restore(); };
+  // tre strati (prima le zampe lontane, poi le vicine), ognuno seguito dai suoi orli di luce
+  const strati = [
+    gg => { for (const z of zampe.slice().sort((a, b) => a.vicina - b.vicina)) zampa(gg, z); parte(gg, C.orecchie[1], hsl(222, 45, 8)); parte(gg, C.coda, hsl(222, 45, 12)); },
+    gg => parte(gg, C.corpo, hsl(222, 42, 13)),
+    gg => parte(gg, C.orecchie[0], hsl(222, 45, 12)),
+  ];
+  const orli = [() => { orlo(C.orecchie[1], 0.4); orlo(C.coda, 0.5); }, () => orlo(C.corpo, 0.75 + s.bassi * 0.35), () => orlo(C.orecchie[0], 0.6)];
+  let tele = null;
+  if (mem && alfa === 1) {
+    const m = g.getTransform(), b = T(1, -1, true), chiave = [m.a, m.b, m.c, m.d, m.e, m.f, g.canvas.width, g.canvas.height, wp, u1[0], u1[1], b[0], b[1], amp, amp ? p : 0, testa ? 1 : 0].join();
+    if (mem.tele && mem.chiave === chiave) tele = mem.tele;
+    else if (mem.prima === chiave) {   // fermo da due fotogrammi: si prepara la copia
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      const segna = ([x, y]) => { const X = m.a * x + m.c * y + m.e, Y = m.b * x + m.d * y + m.f; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); };
+      for (const pz of [C.corpo, C.coda, ...C.orecchie]) for (const [x, y] of pz.poly) segna(Mt(x, y));
+      for (const z of zampe) { z.bordo.forEach(segna); segna(z.P(-0.06, 0)); segna(z.P(0.08, 0)); }
+      const mar = 0.15 * k * Math.hypot(m.a, m.b) + 6, W = g.canvas.width, H = g.canvas.height;
+      const bx = Math.max(0, Math.floor(x0 - mar)), by = Math.max(0, Math.floor(y0 - mar)), bw = Math.min(W, Math.ceil(x1 + mar)) - bx, bh = Math.min(H, Math.ceil(y1 + mar)) - by;
+      if (bw > 0 && bh > 0) {
+        mem.c = mem.c || [0, 1, 2].map(() => document.createElement('canvas'));
+        tele = strati.map((f, i) => {
+          const c = mem.c[i]; c.width = bw; c.height = bh;
+          const gg = c.getContext('2d'); gg.setTransform(m.a, m.b, m.c, m.d, m.e - bx, m.f - by); gg.lineJoin = 'round'; f(gg);
+          return { c, bx, by };
+        });
+        mem.tele = tele; mem.chiave = chiave;
+      }
+    }
+    mem.prima = chiave;
+  }
+  g.save(); g.globalAlpha = alfa; g.lineJoin = 'round';
+  strati.forEach((f, i) => {
+    if (tele) { const { c, bx, by } = tele[i]; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(c, bx, by); g.restore(); } else f(g);
+    orli[i]();
+  });
   // bocca, narice, occhio scuro e lucido
   const tr = new Path2D(); tr.moveTo(...Mt(1.135, -1.2)); tr.quadraticCurveTo(...Mt(1.08, -1.2), ...Mt(1.0, -1.212));
   g.globalAlpha = alfa; g.strokeStyle = 'rgba(8,12,30,.9)'; g.lineWidth = wp * 1.8; g.lineCap = 'round'; g.stroke(tr);
@@ -1728,29 +1858,48 @@ const DIO = {
 };
 const PIEGHE = [[0.2, -0.2, 0.012, 0.09, -0.02, 0.5], [0.28, -0.19, 0.01, 0.09, -0.016, 0.6], [0.14, -0.2, 0.012, 0.07, -0.02, 0.35], [0.5, -0.1, 0.05, 0.05, 0.02, 0]];   // le pieghe delle brache
 const STINCO = [[0.46, -0.09, 0.1, 0.04, 0.02, 0.1], [0.2, -0.08, 0.2, 0.012, 0.012, 0.15], [-0.13, -0.045, 0.012, 0.05, -0.025, 0], ...[0, 1, 2, 3, 4].map(i => [-0.3 + i * 0.008, -0.066 + i * 0.013, 0.02, 0.004, 0.01, 0])];
-let dioFatto = null;
-function dioTela() {
-  if (dioFatto) return dioFatto;
-  const px = 700, c = document.createElement('canvas'), ox = 0.66 * px, oy = 1.08 * px; c.width = 1.32 * px; c.height = Math.ceil(1.14 * px);
-  const g = c.getContext('2d'); g.translate(ox, oy); g.scale(px, px);
-  const pezzo = (pts, R, vol, righe, forza, stoffa) => {
-    const poly = scuCurva(pts, 6), ril = scuRilievo(poly, R, vol, 170), p = scuCammino(poly);
+const dioLavoro = (() => {   // a pezzi (vedi «aPezzi»): per ogni parte prima il rilievo, poi l'incisione
+  const px = 700, ox = 0.66 * px, oy = 1.08 * px;
+  let c, g, pz;
+  const forma = (pts, R, vol) => () => { const poly = scuCurva(pts, 6); pz = { poly, ril: scuRilievo(poly, R, vol, 170) }; };
+  const pezzo = (righe, forza, stoffa) => () => {
+    const { poly, ril } = pz, p = scuCammino(poly);
     g.fillStyle = 'rgb(4,10,16)'; g.fill(p);
     scuIncidi(g, { x0: ril.x0, x1: ril.x1, y0: ril.y0, y1: ril.y1, righe, colonne: 210, alza: stoffa ? 0.9 : 0.42, dentro: (x, y) => scuDentro(poly, x, y), alto: ril.alto, h: 162, ht: 38, w: 0.0026, sat: 78,
       luceDi: (x, y) => [Math.pow(scuLuce(ril, x, y, stoffa ? DIO_STOFFA : DIO_LUCE), stoffa ? 1.9 : 1.7) * forza, 0.95 * Math.pow(scuLuce(ril, x, y, DIO_ORO), 2.8) * forza] });
     scuOrlo(g, poly, [[DIO_LUCE[0], DIO_LUCE[1], 165, 0.6 * forza], [1, -0.15, 38, 0.8 * forza]], 0.0032);
   };
-  pezzo(DIO.busto, 0.16, DIO.bustoVol, 118, 1.05);
   const gira = pts => pts.map(([x, y]) => [-x, y]);
-  pezzo(gira(DIO.coscia), 0.15, PIEGHE.map(([x, y, a, b, q, r]) => [-x, y, a, b, q, -r]), 60, 0.72, true); pezzo(DIO.coscia, 0.15, PIEGHE, 60, 0.72, true);
-  pezzo(gira(DIO.stinco), 0.085, STINCO.map(([x, y, a, b, q, r]) => [-x, y, a, b, q, -r]), 46, 0.72, true); pezzo(DIO.stinco, 0.085, STINCO, 46, 0.78, true);
-  // le spirali dipinte col guado, come i guerrieri celti
-  const gu = new Path2D(); for (const l of [-1, 1]) { spirale(gu, l * 0.11, -0.625, 0.003, 0.036, 2.2, 0, l); spirale(gu, l * 0.36, -0.2, 0.003, 0.04, 2.4, 1, l); spirale(gu, l * 0.45, -0.165, 0.003, 0.026, 2, 2, -l); spirale(gu, l * 0.28, -0.215, 0.003, 0.026, 2, 2, -l); }
-  g.globalCompositeOperation = 'lighter'; g.strokeStyle = hsl(198, 100, 62, 0.22); g.lineWidth = 0.009; g.stroke(gu); g.strokeStyle = hsl(198, 100, 76, 0.85); g.lineWidth = 0.0024; g.stroke(gu); g.globalCompositeOperation = 'source-over';
-  return dioFatto = { c, ox, oy, px, volto: scuVolto(150, { righe: 74, h: 162, ht: 38, luce: [-0.42, -0.66, 0.42], taglio: [0.95, -0.2, 0.12], eta: 0.55, chiuso: [0.25, 0.25], spessore: 1.05, fondo: 'rgb(4,10,16)' }) };
-}
+  return aPezzi([
+    () => { c = document.createElement('canvas'); c.width = 1.32 * px; c.height = Math.ceil(1.14 * px); g = c.getContext('2d'); g.translate(ox, oy); g.scale(px, px); },
+    forma(DIO.busto, 0.16, DIO.bustoVol), pezzo(118, 1.05),
+    forma(gira(DIO.coscia), 0.15, PIEGHE.map(([x, y, a, b, q, r]) => [-x, y, a, b, q, -r])), pezzo(60, 0.72, true), forma(DIO.coscia, 0.15, PIEGHE), pezzo(60, 0.72, true),
+    forma(gira(DIO.stinco), 0.085, STINCO.map(([x, y, a, b, q, r]) => [-x, y, a, b, q, -r])), pezzo(46, 0.72, true), forma(DIO.stinco, 0.085, STINCO), pezzo(46, 0.78, true),
+    () => {
+      // le spirali dipinte col guado, come i guerrieri celti
+      const gu = new Path2D(); for (const l of [-1, 1]) { spirale(gu, l * 0.11, -0.625, 0.003, 0.036, 2.2, 0, l); spirale(gu, l * 0.36, -0.2, 0.003, 0.04, 2.4, 1, l); spirale(gu, l * 0.45, -0.165, 0.003, 0.026, 2, 2, -l); spirale(gu, l * 0.28, -0.215, 0.003, 0.026, 2, 2, -l); }
+      g.globalCompositeOperation = 'lighter'; g.strokeStyle = hsl(198, 100, 62, 0.22); g.lineWidth = 0.009; g.stroke(gu); g.strokeStyle = hsl(198, 100, 76, 0.85); g.lineWidth = 0.0024; g.stroke(gu); g.globalCompositeOperation = 'source-over';
+      return { c, ox, oy, px, volto: scuVolto(150, { righe: 74, h: 162, ht: 38, luce: [-0.42, -0.66, 0.42], taglio: [0.95, -0.2, 0.12], eta: 0.55, chiuso: [0.25, 0.25], spessore: 1.05, fondo: 'rgb(4,10,16)' }) };
+    },
+  ]);
+})();
+function dioTela() { return finisci(dioLavoro); }
 // un braccio inciso: anelli di luce attorno alle due ossa a → c → b (in unità G, con Pd che le porta sulla tela)
+// (i tracciati dipendono solo dalla posa: a braccio fermo si riusano, vedi BRACCI)
+const BRACCI = new Map();
 function braccioInciso(g, Pd, a, c, b, w, fz, oro) {
+  const chiave = [a, c, b, Pd(0, 0), Pd(1, 1), oro].join();
+  let br = BRACCI.get(chiave);
+  if (!br) { if (BRACCI.size > 12) BRACCI.clear(); BRACCI.set(chiave, br = braccioTracciati(Pd, a, c, b, oro)); }
+  const { forma, gr, mn, mo } = br, N = gr.length / 2;
+  g.globalAlpha = clamp(fz * 1.8, 0, 1); g.fillStyle = 'rgb(4,10,16)'; g.fill(forma); g.globalAlpha = 1;
+  g.globalAlpha = clamp(fz * 1.8, 0, 1); g.fillStyle = 'rgb(6,20,24)'; g.fill(mn); g.globalAlpha = 1;
+  g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  g.globalAlpha = fz; g.strokeStyle = oro > 0.5 ? hsl(44, 85, 72) : hsl(162, 75, 70); g.lineWidth = w * 0.75; g.stroke(mo); g.globalAlpha = 1;
+  gr.forEach((p, i) => { const u = ((i % N) + 0.5) / N; g.globalAlpha = fz; g.strokeStyle = hsl((i >= N ? 38 : 162) + 10 * (1 - u), 78, lerp(30, 86, u), lerp(0.3, 1, u)); g.lineWidth = w * lerp(0.35, 0.95, u); g.stroke(p); });
+  g.globalAlpha = 1; g.lineCap = 'butt'; g.globalCompositeOperation = 'source-over';
+}
+function braccioTracciati(Pd, a, c, b, oro) {
   const punto = (t, v) => {
     const m = liscio((t - 0.82) / 0.36), x = lerp(lerp(a[0], c[0], t), lerp(c[0], b[0], t - 1), m), y = lerp(lerp(a[1], c[1], t), lerp(c[1], b[1], t - 1), m), an = Math.atan2(lerp(c[1] - a[1], b[1] - c[1], m), lerp(c[0] - a[0], b[0] - c[0], m));
     const l = chiave(t, [[-0.16, 0.004], [-0.1, 0.036], [0, 0.056], [0.2, 0.062], [0.5, 0.055], [0.9, 0.038], [1.05, 0.04], [1.3, 0.044], [1.7, 0.028], [1.93, 0.021], [2.05, 0.026]]), gonfio = 0.02 * Math.sqrt(Math.max(0, 1 - v * v));
@@ -1758,7 +1907,6 @@ function braccioInciso(g, Pd, a, c, b, w, fz, oro) {
   };
   const bordo = []; for (let i = -2; i <= 24; i++) bordo.push(punto(i / 12 * 1.02, 1)); for (let i = 24; i >= -2; i--) bordo.push(punto(i / 12 * 1.02, -1));
   const forma = new Path2D(); linea(forma, bordo.map(([x, y]) => Pd(x, y))); forma.closePath();
-  g.globalAlpha = clamp(fz * 1.8, 0, 1); g.fillStyle = 'rgb(4,10,16)'; g.fill(forma); g.globalAlpha = 1;
   const N = 5, gr = Array.from({ length: N * 2 }, () => new Path2D());
   for (let i = 0; i <= 92; i++) {
     const t = -0.15 + i / 92 * 2.18; let q0 = null;
@@ -1776,12 +1924,8 @@ function braccioInciso(g, Pd, a, c, b, w, fz, oro) {
   const mn = new Path2D(), mo = new Path2D(), [bx, by] = b, dir = a[0] < 0 ? -1 : 1;
   mn.ellipse(...Pd(bx, by - 0.018), Math.abs(Pd(0.036, 0)[0] - Pd(0, 0)[0]), Math.abs(Pd(0.036, 0)[0] - Pd(0, 0)[0]) * 1.05, 0, 0, TAU);
   for (let i = 0; i < 4; i++) { const y = by - 0.043 + i * 0.0165; mo.moveTo(...Pd(bx - dir * 0.033, y + 0.004)); mo.quadraticCurveTo(...Pd(bx - dir * 0.002, y - 0.009), ...Pd(bx + dir * 0.022, y + 0.002)); mo.quadraticCurveTo(...Pd(bx + dir * 0.03, y + 0.007), ...Pd(bx + dir * 0.018, y + 0.011)); }
-  mo.moveTo(...Pd(bx - dir * 0.034, by + 0.012)); mo.quadraticCurveTo(...Pd(bx - dir * 0.046, by - 0.02), ...Pd(bx - dir * 0.03, by - 0.052)); 
-  g.globalAlpha = clamp(fz * 1.8, 0, 1); g.fillStyle = 'rgb(6,20,24)'; g.fill(mn); g.globalAlpha = 1;
-  g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-  g.globalAlpha = fz; g.strokeStyle = oro > 0.5 ? hsl(44, 85, 72) : hsl(162, 75, 70); g.lineWidth = w * 0.75; g.stroke(mo); g.globalAlpha = 1;
-  gr.forEach((p, i) => { const u = ((i % N) + 0.5) / N; g.globalAlpha = fz; g.strokeStyle = hsl((i >= N ? 38 : 162) + 10 * (1 - u), 78, lerp(30, 86, u), lerp(0.3, 1, u)); g.lineWidth = w * lerp(0.35, 0.95, u); g.stroke(p); });
-  g.globalAlpha = 1; g.lineCap = 'butt'; g.globalCompositeOperation = 'source-over';
+  mo.moveTo(...Pd(bx - dir * 0.034, by + 0.012)); mo.quadraticCurveTo(...Pd(bx - dir * 0.046, by - 0.02), ...Pd(bx - dir * 0.03, by - 0.052));
+  return { forma, gr, mn, mo };
 }
 // capelli e barba del dio: ciocche sottili che si muovono piano. dietro: i capelli; davanti: la barba
 function dioChiome(g, Pd, G, s, tn, w, fz, davanti) {
@@ -1869,35 +2013,47 @@ const BESTIE = {
     segni: [[[0.44, -0.8], [0.58, -0.8], [0.72, -0.73]], [[0.05, -0.12], [0.06, 0.02], [0.16, 0.05]], [[0.16, -0.15], [0.17, 0.02], [0.28, 0.05]], [[0.02, -0.7], [-0.2, -0.34], [-0.62, 0.08]], [[0.14, -0.58], [-0.02, -0.28], [-0.5, 0.06]], [[0.22, -0.42], [0.04, -0.2], [-0.3, -0.02]]] },
 };
 // luce della scena: la luna, in alto a destra, e il chiarore d'oro del dio dal centro
-const BESTIE_PRONTE = new Map();
-// una bestia pronta su tela; m = da che parte guarda (la luna sta sempre in alto a destra), tinte: luna e oro
-function bestiaTela(nome, m, h) {
+// una bestia pronta su tela; m = da che parte guarda (la luna sta sempre in alto a destra), tinte: luna e oro.
+// Si prepara a pezzi (vedi «aPezzi»): le zampe lontane una alla volta, poi del corpo il rilievo, il pelo, il disegno, i dettagli
+const BESTIE_LAVORI = new Map();
+function bestiaLavoro(nome, m, h) {
   const chiave = nome + m;
-  if (BESTIE_PRONTE.has(chiave)) return BESTIE_PRONTE.get(chiave);
-  const B = BESTIE[nome], px = nome === 'lepre' ? 380 : nome === 'corvo' ? 260 : 480, c = document.createElement('canvas'), ox = 1.2 * px, oy = 1.78 * px;
-  c.width = Math.ceil(2.5 * px); c.height = Math.ceil(2.25 * px);
-  const g = c.getContext('2d'), luna = [0.55 * m, -0.8, 0.28], oro = [0.95, -0.15, 0.1];
-  g.translate(ox, oy); g.scale(px, px); g.lineJoin = 'round';
-  const pezzo = (pts, R, volumi, n, forza, seme) => {
-    const poly = scuCurva(pts), ril = scuRilievo(poly, R, volumi, nome === 'corvo' ? 80 : 130), forma = scuCammino(poly);
+  if (!BESTIE_LAVORI.has(chiave)) BESTIE_LAVORI.set(chiave, bestiaPassi(nome, m, h));
+  return BESTIE_LAVORI.get(chiave);
+}
+function bestiaTela(nome, m, h) { return finisci(bestiaLavoro(nome, m, h)); }
+function bestiaPassi(nome, m, h) {
+  const B = BESTIE[nome], px = nome === 'lepre' ? 380 : nome === 'corvo' ? 260 : 480, ox = 1.2 * px, oy = 1.78 * px;
+  const luna = [0.55 * m, -0.8, 0.28], oro = [0.95, -0.15, 0.1];
+  let c, g, poly, ril, peli;
+  const opzioni = (n, forza, seme) => ({ n, lun: B.lun, versi: B.versi, luce: luna, taglio: oro, seme, forza, lunghi: B.lunghi, arruffa: B.penne ? 0.16 : 0.4 });
+  const rilievo = (pts, R, volumi) => { poly = scuCurva(pts); ril = scuRilievo(poly, R, volumi, nome === 'corvo' ? 80 : 130); };
+  const disegna = forza => {
+    const forma = scuCammino(poly);
     g.fillStyle = hsl(h + 15, 45, 4); g.fill(forma); g.strokeStyle = hsl(h + 15, 45, 4); g.lineWidth = 0.012; g.stroke(forma);
-    scuStampaPelo(g, scuPelo(ril, { n, lun: B.lun, versi: B.versi, luce: luna, taglio: oro, seme, forza, lunghi: B.lunghi, arruffa: B.penne ? 0.16 : 0.4 }), h, 34, B.penne ? 0.0075 : 0.0046, null, 62);
+    scuStampaPelo(g, peli, h, 34, B.penne ? 0.0075 : 0.0046, null, 62);
     scuOrlo(g, poly, [[luna[0], luna[1], h, 0.6 * forza], [1, 0, 34, 0.5 * forza]], 0.006);
   };
-  if (B.coda) { const p = new Path2D(), [a, b, d, e] = B.coda; p.moveTo(...a); p.bezierCurveTo(...b, ...d, ...e); g.strokeStyle = hsl(h, 50, 30); g.lineWidth = 0.022; g.stroke(p); g.strokeStyle = hsl(h, 60, 62); g.lineWidth = 0.006; g.stroke(p); }
-  B.lontane.forEach((l, i) => pezzo(l, 0.07, [], 420, 0.42, 30 + i));
-  pezzo(B.corpo, B.R, B.volumi, B.n, 1, 7);
-  const segni = new Path2D(); for (const [a, b, d] of B.segni) { segni.moveTo(...a); d ? segni.quadraticCurveTo(...b, ...d) : segni.lineTo(...b); }
-  g.lineCap = 'round'; g.strokeStyle = 'rgba(2,3,12,.85)'; g.lineWidth = B.penne ? 0.022 : 0.013; g.stroke(segni);
-  if (B.penne) { g.strokeStyle = hsl(h, 70, 62, 0.55); g.lineWidth = 0.007; g.stroke(segni); }
-  if (B.zanne) for (const [a, b, d] of B.zanne) { const p = new Path2D(); p.moveTo(...a); p.quadraticCurveTo(...b, ...d); g.strokeStyle = '#f6ecd2'; g.lineWidth = 0.02; g.stroke(p); }
-  const [nx, ny, nr] = B.naso; if (nr) { g.fillStyle = '#03040c'; g.beginPath(); g.ellipse(nx, ny, nr, nr * 0.85, 0.3, 0, TAU); g.fill(); g.fillStyle = hsl(h, 50, 80, 0.8); g.beginPath(); g.ellipse(nx - nr * 0.1, ny - nr * 0.45, nr * 0.35, nr * 0.16, 0.2, 0, TAU); g.fill(); }
-  const [ex, ey, er] = B.occhio;   // l'orbita scura e l'occhio d'ambra con la pupilla
-  g.fillStyle = 'rgba(2,3,10,.92)'; g.beginPath(); g.ellipse(ex, ey, er * 1.7, er * 1.15, 0.35, 0, TAU); g.fill();
-  g.fillStyle = hsl(36, 90, 46); g.beginPath(); g.ellipse(ex, ey, er, er * 0.72, 0.35, 0, TAU); g.fill();
-  g.fillStyle = '#020208'; g.beginPath(); g.arc(ex, ey, er * 0.55, 0, TAU); g.fill();
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(ex + er * 0.3, ey - er * 0.3, er * 0.18, 0, TAU); g.fill();
-  const pronta = { c, ox, oy, px, occhio: [ex, ey, er] }; BESTIE_PRONTE.set(chiave, pronta); return pronta;
+  const passi = [() => {
+    c = document.createElement('canvas'); c.width = Math.ceil(2.5 * px); c.height = Math.ceil(2.25 * px);
+    g = c.getContext('2d'); g.translate(ox, oy); g.scale(px, px); g.lineJoin = 'round';
+    if (B.coda) { const p = new Path2D(), [a, b, d, e] = B.coda; p.moveTo(...a); p.bezierCurveTo(...b, ...d, ...e); g.strokeStyle = hsl(h, 50, 30); g.lineWidth = 0.022; g.stroke(p); g.strokeStyle = hsl(h, 60, 62); g.lineWidth = 0.006; g.stroke(p); }
+  }];
+  B.lontane.forEach((l, i) => passi.push(() => { rilievo(l, 0.07, []); peli = scuPelo(ril, opzioni(420, 0.42, 30 + i)); disegna(0.42); }));
+  passi.push(() => rilievo(B.corpo, B.R, B.volumi), () => { peli = scuPelo(ril, opzioni(B.n, 1, 7)); }, () => disegna(1), () => {
+    const segni = new Path2D(); for (const [a, b, d] of B.segni) { segni.moveTo(...a); d ? segni.quadraticCurveTo(...b, ...d) : segni.lineTo(...b); }
+    g.lineCap = 'round'; g.strokeStyle = 'rgba(2,3,12,.85)'; g.lineWidth = B.penne ? 0.022 : 0.013; g.stroke(segni);
+    if (B.penne) { g.strokeStyle = hsl(h, 70, 62, 0.55); g.lineWidth = 0.007; g.stroke(segni); }
+    if (B.zanne) for (const [a, b, d] of B.zanne) { const p = new Path2D(); p.moveTo(...a); p.quadraticCurveTo(...b, ...d); g.strokeStyle = '#f6ecd2'; g.lineWidth = 0.02; g.stroke(p); }
+    const [nx, ny, nr] = B.naso; if (nr) { g.fillStyle = '#03040c'; g.beginPath(); g.ellipse(nx, ny, nr, nr * 0.85, 0.3, 0, TAU); g.fill(); g.fillStyle = hsl(h, 50, 80, 0.8); g.beginPath(); g.ellipse(nx - nr * 0.1, ny - nr * 0.45, nr * 0.35, nr * 0.16, 0.2, 0, TAU); g.fill(); }
+    const [ex, ey, er] = B.occhio;   // l'orbita scura e l'occhio d'ambra con la pupilla
+    g.fillStyle = 'rgba(2,3,10,.92)'; g.beginPath(); g.ellipse(ex, ey, er * 1.7, er * 1.15, 0.35, 0, TAU); g.fill();
+    g.fillStyle = hsl(36, 90, 46); g.beginPath(); g.ellipse(ex, ey, er, er * 0.72, 0.35, 0, TAU); g.fill();
+    g.fillStyle = '#020208'; g.beginPath(); g.arc(ex, ey, er * 0.55, 0, TAU); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(ex + er * 0.3, ey - er * 0.3, er * 0.18, 0, TAU); g.fill();
+    return { c, ox, oy, px, occhio: [ex, ey, er] };
+  });
+  return aPezzi(passi);
 }
 // una bestia: piedi in (x,y), scala k, m = 1 guarda a destra / -1 a sinistra; fz è il corpo (0-1), occhi gli occhi (0-1)
 function bestia(g, nome, x, y, k, m, h, fz, occhi, s, tn) {
@@ -1923,7 +2079,9 @@ scena({
   foto: 88,
   disegna(g, L, A, s, st) {
     const U = Math.min(L, A), tn = s.ts, ts = orologio(tn, ORE_CERVO), Y0 = 0.3;
-    scuPrepara(tn, [[2, cervoPreparato], [3.5, dioTela], [5, () => bestiaTela('lupo', 1, 205)], [6.2, () => bestiaTela('cinghiale', 1, 16)], [7.4, () => bestiaTela('orso', -1, 24)], [8.6, () => bestiaTela('lepre', -1, 170)], [9.8, () => bestiaTela('corvo', 1, 255)]]);
+    // i disegni pesanti si preparano a pezzi durante l'atto I: un passo ogni 0,18 s (circa 50 passi, finiti verso il secondo 10,5)
+    if (!st.lavori) { st.lavori = [cervoLavoro, dioLavoro, bestiaLavoro('lupo', 1, 205), bestiaLavoro('cinghiale', 1, 16), bestiaLavoro('orso', -1, 24), bestiaLavoro('lepre', -1, 170), bestiaLavoro('corvo', 1, 255)]; st.prossimo = 1.5; }
+    if (tn >= st.prossimo) { const L = st.lavori.find(l => l.esito === null); if (L) { unPasso(L); st.prossimo = tn + 0.18; } }
     if (!st.strati) {
       const r = caso(2525);
       st.strati = [0.25, 0.45, 0.7, 1.0].map((f, j) => ({ f, alberi: Array.from({ length: 16 - j * 2 }, () => [(r() * 2 - 1) * 2.4, 0.02 + r() * 0.05 * (j + 1), r()]) }));
@@ -2081,7 +2239,7 @@ scena({
       return [xc + x * S, Y0 + y * S - 0.006 * Math.abs(Math.sin(fase * TAU * 2)) * amp];
     };
     if (ts > 11 && via < 1) {
-      const cv = cervoBianco(g, T, s, w, fase % 1, amp, testa, 1 - via, tn);
+      const cv = cervoBianco(g, T, s, w, fase % 1, amp, testa, 1 - via, tn, st.cervoTele = st.cervoTele || {});
       // impronte di luce: dove lo zoccolo si posa nasce un fiore
       cv.zoccoli.forEach(([pz, vicina, giu], i) => { if (giu && !st.ultimoPasso[i] && amp > 0.2) st.fiori.push({ x: pz[0], y: Y0 + (vicina ? 0.008 : -0.006), t: tn, h: 80 + Math.random() * 120 }); st.ultimoPasso[i] = giu; });
       // il fiato nella notte fredda

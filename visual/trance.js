@@ -60,12 +60,14 @@
   const CIM_NOTE = [[16, 0, 3.5, 3], [28.3, 1, 1.5, 1], [32.2, 2, 1.5, 1], [36.1, 3, 1.5, 1], [40, 4, 1.5, 1], [88.5, 5, 3, 3]];
   const CIM_P0 = new Float32Array(CIM_N * 2);   // dove cade ogni granello quando la sabbia viene sparsa
   for (let i = 0; i < CIM_N; i++) { CIM_P0[2 * i] = 0.02 + 0.96 * hash(i * 1.31 + 0.7); CIM_P0[2 * i + 1] = 0.02 + 0.96 * hash(i * 2.77 + 3.1); }
-  const cimPose = [], cimMappe = [];
+  const cimPose = [], cimMappe = [], cimLavori = [];
+  // i due numeri a caso di ogni granello (sempre uguali): calcolati una volta sola invece che a ogni fotogramma
+  const CIM_R1 = new Float64Array(CIM_N), CIM_R2 = new Float64Array(CIM_N);
+  for (let i = 0; i < CIM_N; i++) { CIM_R1[i] = hash(i * 3.7 + 0.5); CIM_R2[i] = hash(i * 9.1 + 4.2); }
   // dove si ferma ogni granello per una figura: scende lungo la vibrazione fino alla linea ferma più vicina (calcolato una volta)
-  function cimAssesta(q) {
-    if (cimPose[q]) return cimPose[q];
-    const [n, m, sg] = CIM_FIG[q], P = new Float32Array(CIM_N * 2), a = n * Math.PI, b = m * Math.PI, eps = (a * a + b * b) * 0.03;
-    for (let i = 0; i < CIM_N; i++) {
+  function cimCalcola(q, P, da, fino) {
+    const [n, m, sg] = CIM_FIG[q], a = n * Math.PI, b = m * Math.PI, eps = (a * a + b * b) * 0.03;
+    for (let i = da; i < fino; i++) {
       let x = CIM_P0[2 * i], y = CIM_P0[2 * i + 1];
       for (let k = 0; k < 18; k++) {
         const f = Math.cos(a * x) * Math.cos(b * y) + sg * Math.cos(b * x) * Math.cos(a * y);
@@ -79,8 +81,15 @@
       }
       P[2 * i] = x + (hash(i * 6.3 + q) - 0.5) * 0.007; P[2 * i + 1] = y + (hash(i * 8.9 + q * 3) - 0.5) * 0.007;
     }
-    return (cimPose[q] = P);
   }
+  // un pezzetto per fotogramma (500 granelli), nei secondi prima della nota: così la figura è pronta senza un fotogramma lento
+  function cimPrepara(q, quanti) {
+    if (cimPose[q]) return;
+    const l = cimLavori[q] || (cimLavori[q] = { P: new Float32Array(CIM_N * 2), i: 0 }), fino = Math.min(CIM_N, l.i + quanti);
+    cimCalcola(q, l.P, l.i, fino); l.i = fino;
+    if (fino >= CIM_N) cimPose[q] = l.P;
+  }
+  function cimAssesta(q) { cimPrepara(q, CIM_N); return cimPose[q]; }
   // la lastra che vibra: una piccola immagine per figura (azzurro dove sale, magenta dove scende, buio sulle linee ferme)
   function cimMappa(q) {
     if (cimMappe[q]) return cimMappe[q];
@@ -132,6 +141,7 @@
       const S = U * 0.74;   // lato della lastra
       let k = -1;
       for (let j = 0; j < CIM_NOTE.length; j++) if (ts >= CIM_NOTE[j][0]) k = j;
+      for (const [t0, fi] of CIM_NOTE) if (ts > t0 - 6 && ts < t0 && !cimPose[fi]) { cimPrepara(fi, 500); break; }
 
       // ---- il suono nell'aria: due tracce d'onda in alto e in basso (piatte nel silenzio), cerchi che si allargano ----
       {
@@ -215,13 +225,13 @@
 
       // ---- i granelli: posizioni calcolate dal secondo della storia (mai accumulate) ----
       const gA = prima ? 1 - T(43.8, 45.8) : 1 - 0.7 * T(95.5, 100);
-      if (gA > 0.01 && (ts < 46 || ts > 88)) {
+      if (gA > 0.01 && (ts < 46 || ts >= CIM_NOTE[5][0])) {   // nel VII la sabbia ricade solo con l'ultima nota (prima si accendeva di colpo per mezzo secondo)
         const a = new Path2D(), b = new Path2D(), gs = Math.max(0.9, U * 0.0023), fot = Math.floor(s.t * 30), lucine = [];
         const da = k > 0 && k < 5 ? cimAssesta(CIM_NOTE[k - 1][1]) : CIM_P0, verso = k >= 0 ? cimAssesta(CIM_NOTE[k][1]) : CIM_P0;
         const [t0, , D, Rit] = k >= 0 ? CIM_NOTE[k] : [0, 0, 1, 0];
         const trema = nota * 0.0028 * (1 + s.bassi * 2.5 + s.colpo), via = prima ? T(43.6, 46) : 0;
         for (let i = 0; i < CIM_N; i++) {
-          const r1 = hash(i * 3.7 + 0.5), r2 = hash(i * 9.1 + 4.2), j1 = hash(i * 1.37 + fot * 7.13) - 0.5, j2 = hash(i * 2.11 + fot * 3.77) - 0.5;
+          const r1 = CIM_R1[i], r2 = CIM_R2[i], j1 = hash(i * 1.37 + fot * 7.13) - 0.5, j2 = hash(i * 2.11 + fot * 3.77) - 0.5;
           let x, y, mosso = false;
           if (k < 0) {   // atto I: la sabbia viene sparsa da sinistra a destra; con la prima arcata comincia a tremare
             const u = (ts - 0.8 - CIM_P0[2 * i] * 9 - r1 * 2) / 0.7;
@@ -725,6 +735,8 @@
     g.globalCompositeOperation = 'lighter'; luce(g, hx, hy, R * 0.3 * s.colpo, 40, f * s.colpo); g.globalCompositeOperation = 'source-over';
   }
   // il volo: creste di montagne a strati che vengono incontro, due fiumi di luce nelle valli, la luna grande
+  let sciVoloHH = [];
+  const sciVoloOcc = new Float32Array(81);
   function sciVolo(g, L, A, s, f, w) {
     const U = Math.min(L, A), cx = L / 2, ts = s.ts, yO = A * 0.36, G = (A - yO) * 0.9, K = 9, v = 0.55, d = (ts * v) % 1, base = Math.floor(ts * v), Z0 = 0.45;
     const camx = Math.sin(ts * 0.23) * 0.5, sx = (xw, z) => cx + (xw - camx) * U * 0.9 / z, sy = z => yO + G / z, zw = z => z - 1 - Z0 + ts * v;
@@ -741,18 +753,49 @@
     g.fillStyle = hsl(46, 55, 84, 0.92 * f); g.beginPath(); g.arc(mx, my, mr, 0, TAU); g.fill();
     g.fillStyle = hsl(40, 30, 66, 0.4 * f);
     for (const [a, b, r] of [[-0.3, -0.2, 0.22], [0.25, 0.1, 0.3], [-0.1, 0.4, 0.16], [0.35, -0.45, 0.12]]) { g.beginPath(); g.arc(mx + a * mr, my + b * mr, r * mr, 0, TAU); g.fill(); }
-    for (let j = K - 1; j >= 0; j--) {
-      const z = Z0 + j + 1 - d, id = base + j, lont = clamp((K + Z0 - z) / 1.3, 0, 1), yb = sy(z), Hm = U * 0.44 / Math.pow(z, 0.8);
-      const pieno = new Path2D(), top = new Path2D(), c1 = new Path2D(), c2 = new Path2D(), co = new Path2D(), val = fiumi.map(q => q[0](id));
-      pieno.moveTo(0, A + 2);
-      for (let i = 0; i <= 80; i++) {
-        const x = i / 80 * L, xw = (x - cx) * z / (U * 0.9) + camx;
+    // (19/12/2026, più fluido) prima le altezze di tutte le creste (stessi 81 punti in x), poi per ogni cresta il bordo più alto
+    // delle creste davanti, piene e opache: le linee che stanno tutte sotto quel bordo verrebbero coperte e non si tracciano (stessa immagine)
+    const NX = 80, HH = sciVoloHH.length === K ? sciVoloHH : (sciVoloHH = Array.from({ length: K }, () => new Float32Array(NX + 1))), occ = sciVoloOcc;
+    for (let j = 0; j < K; j++) {
+      const z = Z0 + j + 1 - d, id = base + j, Hm = U * 0.44 / Math.pow(z, 0.8), val = fiumi.map(q => q[0](id)), H = HH[j];
+      for (let i = 0; i <= NX; i++) {
+        const xw = (i / NX * L - cx) * z / (U * 0.9) + camx;
         let valle = 1;
         for (const r of val) valle *= liscio((Math.abs(xw - r) - 0.06) / 0.42);
-        const hh = Hm * Math.pow(sciCresta(xw * 1.25 + id * 5.3, (id % 7) + 2), 1.35) * valle, y = yb - hh;
-        pieno.lineTo(x, y);
-        if (i) { top.lineTo(x, y); c1.lineTo(x, yb - hh * 0.62); c2.lineTo(x, yb - hh * 0.3); } else { top.moveTo(x, y); c1.moveTo(x, yb - hh * 0.62); c2.moveTo(x, yb - hh * 0.3); }
-        if (i % 2 === 0 && hh > Hm * 0.12) { const pd = (hash(i * 3.7 + id) - 0.5) * L / 80 * 2.4; co.moveTo(x, y); co.lineTo(x + pd, yb - hh * 0.62); co.lineTo(x + pd * 1.8, yb - hh * 0.3); }   // costole dei versanti
+        H[i] = Hm * Math.pow(sciCresta(xw * 1.25 + id * 5.3, (id % 7) + 2), 1.35) * valle;
+      }
+    }
+    for (let j = K - 1; j >= 0; j--) {
+      const z = Z0 + j + 1 - d, id = base + j, lont = clamp((K + Z0 - z) / 1.3, 0, 1), yb = sy(z), Hm = U * 0.44 / Math.pow(z, 0.8), H = HH[j];
+      const pieno = new Path2D(), top = new Path2D(), c1 = new Path2D(), c2 = new Path2D(), co = new Path2D(), val = fiumi.map(q => q[0](id));
+      occ.fill(1e9);   // il bordo delle creste davanti (y più piccola = più in alto); copre solo se la cresta è del tutto opaca
+      if (f >= 0.999) for (let k = 0; k < j; k++) {
+        const zk = Z0 + k + 1 - d;
+        if ((K + Z0 - zk) / 1.3 < 1) continue;
+        const ybk = sy(zk), Hk = HH[k];
+        for (let i = 0; i <= NX; i++) { const yk = ybk - Hk[i]; if (yk < occ[i]) occ[i] = yk; }
+      }
+      const mg = w * 4, sotto = (i, y) => y > occ[i] + mg;
+      const spezzata = (p, k) => {   // la linea a quota k della cresta, saltando i tratti coperti
+        let su = false;
+        for (let i = 1; i <= NX; i++) {
+          const y0 = yb - H[i - 1] * k, y = yb - H[i] * k;
+          if (sotto(i - 1, y0) && sotto(i, y)) { su = false; continue; }
+          if (!su) p.moveTo((i - 1) / NX * L, y0);
+          p.lineTo(i / NX * L, y); su = true;
+        }
+      };
+      pieno.moveTo(0, A + 2);
+      for (let i = 0; i <= NX; i++) pieno.lineTo(i / NX * L, yb - H[i]);
+      spezzata(top, 1); spezzata(c1, 0.62); spezzata(c2, 0.3);
+      for (let i = 0; i <= NX; i += 2) {   // costole dei versanti
+        const hh = H[i];
+        if (hh <= Hm * 0.12) continue;
+        const x = i / NX * L, y = yb - hh, y1 = yb - hh * 0.62, y2 = yb - hh * 0.3, pd = (hash(i * 3.7 + id) - 0.5) * L / 80 * 2.4;
+        let lim = -1e9;
+        for (let q = Math.max(0, i - 2); q <= Math.min(NX, i + 2); q++) lim = Math.max(lim, occ[q]);
+        if (Math.min(y, y1, y2) > lim + mg) continue;
+        co.moveTo(x, y); co.lineTo(x + pd, y1); co.lineTo(x + pd * 1.8, y2);
       }
       pieno.lineTo(L, A + 2); pieno.closePath();
       g.globalAlpha = f * lont; g.fillStyle = hsl(lerp(264, 242, clamp(z / K, 0, 1)), 45, lerp(3, 11.5, clamp(z / K, 0, 1))); g.fill(pieno); g.globalAlpha = 1;

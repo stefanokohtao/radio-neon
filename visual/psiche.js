@@ -236,10 +236,27 @@ function fuFungo(g, U, f, u, ap, hue, forza, w) {
   for (const [px, py, pr] of punti) luce(g, px, py, pr * 1.2, hue + 40, forza * 0.9 * ap);
   g.restore();
 }
-// il fungo cresciuto, su una tela: si ridisegna solo quando la tinta è cambiata di qualche grado
-function fuFungoTela(i, f, U, hue, w) {
-  const q = Math.round(hue / 6) * 6;
-  return psTela('fungo' + i, q + '|' + U, f.a * U * 1.7 + 16 * w, f.a * U * 1.6 + 16 * w, (x, lw, lh) => { x.translate(lw / 2, lh - 8 * w); fuFungo(x, U, f, 1, 1, q, 1, w); });
+// il fungo cresciuto, su una tela: si ridisegna solo quando la tinta è cambiata di qualche grado.
+// Quando i colori corrono (atti IV-V) le 12 tele andrebbero rifatte quasi insieme: se ne rifà al massimo una per
+// fotogramma (le altre aspettano il loro turno con la tinta di un attimo prima, differenza invisibile), così niente scatti.
+// Stessa misura: la tela si pulisce e si riusa invece di essere riallocata.
+const FU_TELE = [];
+let fuTurno = { t: NaN, fatte: 0 };
+function fuFungoTela(i, f, U, hue, w, t) {
+  const q = Math.round(hue / 6) * 6, firma = q + '|' + U, lw = Math.max(1, Math.ceil(f.a * U * 1.7 + 16 * w)), lh = Math.max(1, Math.ceil(f.a * U * 1.6 + 16 * w));
+  let c = FU_TELE[i];
+  if (c && c._firma === firma) return c;
+  if (fuTurno.t !== t) fuTurno = { t, fatte: 0 };
+  if (c && c._U === U && fuTurno.fatte >= 1) return c;   // solo la tinta è cambiata: aspetta il suo turno
+  fuTurno.fatte++;
+  if (!c) { c = document.createElement('canvas'); FU_TELE[i] = c; }
+  let x;
+  if (c.width === lw && c.height === lh) {
+    x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, lw, lh);
+  } else { c.width = lw; c.height = lh; x = c.getContext('2d'); }
+  x.lineCap = 'round'; x.lineJoin = 'round'; c._firma = firma; c._U = U;
+  x.translate(lw / 2, lh - 8 * w); fuFungo(x, U, f, 1, 1, q, 1, w);
+  return c;
 }
 // il grande fungo: le lamelle viste da sotto come le costole di una cattedrale, anelli di luce che scendono
 function fuGrande(g, L, U, yT, yc, ts, s, hue, sale, ap, forza, w) {
@@ -354,8 +371,9 @@ scena({
     // ---- i tronchi lontani e la nebbia ----
     const nebbia = (n, seme, yy, forza) => {
       for (let i = 0; i < n; i++) {
-        const k = i + seme * 100, x = ((hash(k * 1.3) + ts * 0.006 * (0.5 + hash(k * 2.9))) % 1.3 - 0.15) * L;
-        psNube(g, x, yy - U * 0.06 * hash(k * 4.1) + U * 0.012 * Math.sin(ts * 0.4 + k), U * (0.32 + 0.3 * hash(k * 5.3)), U * (0.05 + 0.06 * hash(k * 6.7)), psVerso(tinta(205 + hash(k) * 40), 38, alba), forza * (0.07 + 0.06 * hash(k * 8.9)));
+        const k = i + seme * 100, u = (hash(k * 1.3) + ts * 0.006 * (0.5 + hash(k * 2.9))) % 1.3, x = (u - 0.15) * L;
+        const bordi = clamp(u / 0.15, 0, 1) * clamp((1.3 - u) / 0.15, 0, 1);   // quando esce a destra e rientra a sinistra si spegne e si riaccende (prima saltava)
+        psNube(g, x, yy - U * 0.06 * hash(k * 4.1) + U * 0.012 * Math.sin(ts * 0.4 + k), U * (0.32 + 0.3 * hash(k * 5.3)), U * (0.05 + 0.06 * hash(k * 6.7)), psVerso(tinta(205 + hash(k) * 40), 38, alba), forza * bordi * (0.07 + 0.06 * hash(k * 8.9)));
       }
     };
     const piano = (z, fill, lum) => {
@@ -491,7 +509,7 @@ scena({
       g.save(); g.translate(x, yB); g.rotate(osc);
       if (u < 1) fuFungo(g, U, f, u, ap, hue, fz, w);
       else {
-        const tela = fuFungoTela(i, f, U, hue, w), z = 1 + s.colpo * 0.03;
+        const tela = fuFungoTela(i, f, U, hue, w, ts), z = 1 + s.colpo * 0.03;
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, fz * (1 + s.medi * 0.3));
         g.drawImage(tela, -tela.width / 2 * z, -(tela.height - 8 * w) * z, tela.width * z, tela.height * z);
         g.globalAlpha = 1;
@@ -576,10 +594,11 @@ function ocIrideTela(Rpx) {
   });
 }
 // i motivi dell'iride frattale: corone di lenti che raddoppiano e girano in versi opposti, e le spirali auree
-function ocFrattale(g, R, rP, ts, s, h, forza, w) {
+function ocFrattale(g, R, rP, ts, s, h, forza, w, vis = Infinity) {
   const voce = [s.bassi, s.medi, s.medi, s.alti, s.alti], r0 = rP * 1.05, r9 = R * 0.965;
   for (let k = 0; k < 5; k++) {
     const n = 6 << k, r1 = lerp(r0, r9, k / 5), r2 = lerp(r0, r9, (k + 1) / 5) + (r9 - r0) * 0.04 * (1 + 3 * voce[k]), d = Math.PI / n * 0.92;
+    if (r1 > vis + w * 3) continue;   // la corona è tutta fuori dallo schermo (le lenti non scendono sotto r1)
     const rot = (k % 2 ? -1 : 1) * ts * (0.3 - k * 0.04) + k, p = new Path2D(), p2 = new Path2D(), hh = h + k * 55 + ts * 12;
     for (let i = 0; i < n; i++) { const a = rot + i * TAU / n; psLente(p, r1, r2, a, d); psLente(p2, r1, lerp(r1, r2, 0.55), a + Math.PI / n, d * 0.5); }
     g.fillStyle = hsl(hh, 100, 55, 0.13 * forza * (1 + s.colpo)); g.fill(p);
@@ -591,6 +610,7 @@ function ocFrattale(g, R, rP, ts, s, h, forza, w) {
   psTratto(g, sp[0], hsl(h + 150 + ts * 12, 100, 70), w * 0.6, forza * 0.5); psTratto(g, sp[1], hsl(h + 30 + ts * 12, 100, 70), w * 0.5, forza * 0.4);
   // il motivo esce dall'iride e si allarga sul bianco dell'occhio: corone sempre più grandi e più rade
   [[48, 1.04, 1.3], [24, 1.3, 1.72], [12, 1.72, 2.45]].forEach(([n, q1, q2], k) => {
+    if (R * q1 > vis + w * 3) return;
     const p = new Path2D(), p2 = new Path2D(), rot = (k % 2 ? 1 : -1) * ts * (0.1 - k * 0.02), hh = h + 200 + k * 50 + ts * 12, fuori = forza * (0.5 - k * 0.12);
     for (let i = 0; i < n; i++) { const a = rot + i * TAU / n; psLente(p, R * q1, R * q2 * (1 + 0.04 * voce[k + 1]), a, Math.PI / n * 0.9); psLente(p2, R * q1, R * lerp(q1, q2, 0.5), a + Math.PI / n, Math.PI / n * 0.45); }
     g.fillStyle = hsl(hh, 100, 55, 0.05 * fuori * (1 + s.colpo)); g.fill(p);
@@ -609,6 +629,8 @@ function ocOcchio(g, W, ap, s, o) {
     const forma = new Path2D(su); forma.bezierCurveTo(W * 0.5, l.giu, -W * 0.4, l.giu, l.x0, l.y0); forma.closePath();
     g.save(); g.clip(forma);
     g.globalCompositeOperation = 'source-over';
+    const rP = o.rp * R, vis = o.vis ?? Infinity, sotto = rP < vis + 2;   // sotto: la pupilla non copre tutto lo schermo
+    if (sotto) {
     const sc = g.createRadialGradient(o.sx, o.sy, R * 0.9, o.sx, o.sy, W * 1.1);   // il bianco dell'occhio, in penombra
     sc.addColorStop(0, hsl(h + 50, 32, 24)); sc.addColorStop(0.12, hsl(h + 55, 34, 17)); sc.addColorStop(0.5, hsl(h + 70, 42, 8)); sc.addColorStop(1, hsl(h + 85, 50, 3));
     g.fillStyle = sc; g.fillRect(-W * 1.1, -W, W * 2.2, W * 2);
@@ -623,12 +645,12 @@ function ocOcchio(g, W, ap, s, o) {
       }
     }
     psTratto(g, ve, hsl(340, 85, 58), w * 0.5, 0.42 * f);
+    }
     g.translate(o.sx, o.sy);
-    const rP = o.rp * R;
-    if (rP < W * 3) {
+    if (sotto) {
       const tela = ocIrideTela(R), q = R / (tela.width * 0.47);
       g.drawImage(tela, -tela.width * q / 2, -tela.width * q / 2, tela.width * q, tela.width * q);
-      if (o.fr > 0.01) { g.globalCompositeOperation = 'lighter'; ocFrattale(g, R, rP, o.ts, s, o.hf, o.fr * f, w); g.globalCompositeOperation = 'source-over'; }
+      if (o.fr > 0.01) { g.globalCompositeOperation = 'lighter'; ocFrattale(g, R, rP, o.ts, s, o.hf, o.fr * f, w, vis); g.globalCompositeOperation = 'source-over'; }
     }
     g.fillStyle = '#01010a'; g.beginPath(); g.arc(0, 0, rP, 0, TAU); g.fill();
     g.globalCompositeOperation = 'lighter';
@@ -641,7 +663,7 @@ function ocOcchio(g, W, ap, s, o) {
     g.translate(-o.sx, -o.sy);
     g.globalCompositeOperation = 'source-over';   // l'ombra della palpebra di sopra
     const om = g.createLinearGradient(0, l.su * 0.75, 0, l.su * 0.75 + W * 0.34); om.addColorStop(0, 'rgba(0,0,8,.85)'); om.addColorStop(1, 'rgba(0,0,8,0)');
-    g.fillStyle = om; g.fillRect(-W * 1.1, -W, W * 2.2, W * 2);
+    g.fillStyle = om; g.fillRect(-W * 1.1, -W, W * 2.2, Math.min(W * 2, l.su * 0.75 + W * 1.34));   // sotto l'ombra è trasparente
     g.restore();
   }
   g.globalCompositeOperation = 'lighter';
@@ -713,7 +735,7 @@ function ocFosfeni(g, L, A, U, ts, s, h, forza, w) {
   psTratto(g, mosche, hsl(h + 150, 60, 75), w * 0.6, forza * 0.35);
 }
 // atto IV: il tunnel dentro la pupilla. Anelli a dodici lati che corrono incontro, pareti a scacchi, costole che si avvitano
-function ocTunnel(g, U, cx, cy, ts, s, h, forza, w) {
+function ocTunnel(g, U, cx, cy, ts, s, h, forza, w, L, A) {
   // gli anelli si allontanano in proporzione (ognuno 1,2 volte più lontano del precedente): il tunnel è uguale a ogni profondità
   const N = 26, LATI = 14, corsa = ts * 2.2 + s.fase * 1.3, fr = corsa % 1, base = Math.floor(corsa), R0 = U;
   const vx = cx + U * 0.13 * Math.sin(ts * 0.5), vy = cy + U * 0.09 * Math.cos(ts * 0.37), an = [];
@@ -721,20 +743,23 @@ function ocTunnel(g, U, cx, cy, ts, s, h, forza, w) {
     const z = 0.3 * Math.pow(1.2, i + 1 - fr), id = base + i, k = Math.min(1, 1.3 / (z + 0.3)), r = R0 / z, rot = id * 0.16 + ts * 0.2;
     const x0 = lerp(vx, cx, k), y0 = lerp(vy, cy, k), pts = [];
     for (let j = 0; j < LATI; j++) { const a = rot + j * TAU / LATI; pts.push([x0 + Math.cos(a) * r, y0 + Math.sin(a) * r]); }
-    an.push({ z, id, r, x0, y0, pts, al: clamp((N - i + fr - 1) / 5, 0, 1) * clamp((z - 0.32) * 1.8, 0, 1) });
+    const fuori = r * Math.cos(Math.PI / LATI) - w * 7 > Math.hypot(Math.max(x0, L - x0), Math.max(y0, A - y0));   // l'anello gira tutto fuori dallo schermo
+    an.push({ z, id, r, x0, y0, pts, fuori, al: clamp((N - i + fr - 1) / 5, 0, 1) * clamp((z - 0.32) * 1.8, 0, 1) });
   }
   g.globalCompositeOperation = 'lighter';
   psNube(g, vx, vy, U * 0.4, U * 0.4, h + 200, forza * 0.3);
   for (let i = N - 2; i >= 0; i--) {
-    const a1 = an[i], a2 = an[i + 1], p = new Path2D();
+    const a1 = an[i], a2 = an[i + 1], p = new Path2D(), al = 0.13 * a1.al * forza * (0.7 + s.bassi + s.colpo * 0.5);
+    if (a2.fuori || al < 0.002) continue;   // la parete sta fuori dall'anello più piccolo, o è trasparente
     for (let j = a1.id % 2; j < LATI; j += 2) {
       const j2 = (j + 1) % LATI;
       p.moveTo(a1.pts[j][0], a1.pts[j][1]); p.lineTo(a1.pts[j2][0], a1.pts[j2][1]); p.lineTo(a2.pts[j2][0], a2.pts[j2][1]); p.lineTo(a2.pts[j][0], a2.pts[j][1]); p.closePath();
     }
-    g.fillStyle = hsl(h + a1.id * 19, 100, 52, 0.13 * a1.al * forza * (0.7 + s.bassi + s.colpo * 0.5)); g.fill(p);
+    g.fillStyle = hsl(h + a1.id * 19, 100, 52, al); g.fill(p);
   }
   const costole = new Path2D(), scie = new Path2D();
   an.forEach(a => {
+    if (a.fuori) return;
     const p = new Path2D();
     a.pts.forEach(([x, y], j) => j ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath();
     if (a.id % 3 === 0) cerchio(p, a.x0, a.y0, a.r * 0.93);
@@ -853,7 +878,7 @@ function ocBulboTela() {
   });
 }
 const OC_ANELLI = [[8, 0.275, 0.1], [14, 0.46, 0.108], [20, 0.68, 0.122], [26, 0.93, 0.138], [30, 1.2, 0.16]];   // [quanti, raggio, misura]
-function ocRuota(g, U, ts, s, forza, w, T) {
+function ocRuota(g, U, ts, s, forza, w, T, Ls, As) {
   const lunga = ocPiumaTela(), corta = ocPiumaCorta(), bulbo = ocBulboTela(), iride = ocIrideTela(130), rot = ts * 0.05, mx = U * 0.5 * Math.cos(ts * 0.7), my = U * 0.3 * Math.sin(ts * 1.1);   // la lucciola che tutti guardano
   const batti = 1 - 0.96 * (Math.exp(-Math.pow((ts - 80.3) / 0.17, 2)) + Math.exp(-Math.pow((ts - 83.4) / 0.17, 2))), chiude = 1 - T(84.4, 86), F = OC_PIUMA;
   const giri = OC_ANELLI.map(([n, rr, sz], q) => {
@@ -866,9 +891,10 @@ function ocRuota(g, U, ts, s, forza, w, T) {
     if (giri[q][0][4] <= 0.01) continue;
     for (const [ex, ey, a, sz, nasce, ap0, b] of giri[q]) {
       const S = sz * U * psMolla(nasce) * (0.45 + 0.55 * nasce) * (1 + s.colpo * 0.03), ca = Math.cos(a), sa = Math.sin(a), k = S / F.S, ap = ap0 * batti * chiude, voce = s.v[b % 48], P = (lx, ly) => [ex + (lx * ca - ly * sa) * S, ey + (lx * sa + ly * ca) * S];
+      if (Math.abs(ex) - S * 2.84 > Ls / 2 || Math.abs(ey) - S * 2.84 > As / 2) continue;   // piuma tutta fuori dallo schermo (2,84 = raggio della tela della piuma)
       g.save(); g.translate(ex, ey); g.rotate(a);
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, forza * nasce * 1.2); scuStampa(g, piuma, -F.x * k, -F.y * k, F.W * k, F.H * k);
-      g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(0.7, forza * nasce * vicino * (0.1 + voce * 0.75)); scuStampa(g, piuma, -F.x * k, -F.y * k, F.W * k, F.H * k);   // ogni piuma si accende con la sua banda
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(0.7, forza * nasce * vicino * (0.1 + voce * 0.75)); if (g.globalAlpha > 0.003) scuStampa(g, piuma, -F.x * k, -F.y * k, F.W * k, F.H * k);   // ogni piuma si accende con la sua banda
       g.restore();
       const c = 0.1, su = lerp(-0.2, 0.36, ap), giu = lerp(-0.2, -0.3, ap), A = P(c, -0.4), B = P(c, 0.4);
       const arco = (p, v, h) => { p.moveTo(...P(c, -h)); p.bezierCurveTo(...P(c + v, -h * 0.55), ...P(c + v, h * 0.55), ...P(c, h)); };   // una palpebra: un arco da un angolo all'altro dell'occhio
@@ -936,6 +962,10 @@ scena({
     const fondo = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(L, A) * 0.7);
     fondo.addColorStop(0, hsl(hB, 70, 7 + s.bassi * 4)); fondo.addColorStop(1, '#02010c');
     sfondo(g, L, A, s, fondo, 0.4);
+    // fino a 48,6 s la pupilla nera copre tutto e cancella ogni scia: dopo, il nero sfuma piano nello sfondo con la scia
+    // (prima il tunnel diventava di colpo due volte e mezzo più luminoso e lasciava le scie)
+    const buio = ts >= 48.6 ? 1 - T(48.6, 51) : 0;
+    if (buio > 0.004) { g.globalAlpha = buio; g.fillStyle = '#01010a'; g.fillRect(0, 0, L, A); g.globalAlpha = 1; }
     // ---- i fosfeni (atto I, e di nuovo quando la palpebra si richiude) ----
     ocFosfeni(g, L, A, U, ts, s, hB + 40, (1 - 0.75 * T(13.5, 18)) * (1 - T(25, 29)) + 0.55 * T(96, 99.6), w);
     // ---- l'occhio: chiuso, poi si apre, l'iride diventa un frattale, e si entra nella pupilla ----
@@ -947,7 +977,7 @@ scena({
       const guarda = T(18.5, 20) * (1 - T(25.5, 28)), sx = W * 0.11 * guarda * Math.sin(ts * 0.9 + 1), sy = W * 0.035 * guarda * Math.sin(ts * 1.3);
       let rp = lerp(0.36 - 0.14 * T(16, 19) + 0.08 * T(20, 25), 0.3 + 0.22 * s.bassi + 0.07 * s.colpo + 0.04 * Math.sin(ts * 0.8), T(27, 30));
       rp = lerp(rp, 0.66, T(42.3, 46.5));
-      const fE = T(0, 2.5);
+      const fE = T(0, 2.5), vis = Math.hypot(Math.max(cx + sx, L - cx - sx), Math.max(cy + sy, A - cy - sy));   // dal centro dell'iride all'angolo più lontano
       g.save(); g.translate(cx, cy);
       g.globalCompositeOperation = 'lighter';
       if (ts < 16) {   // sotto la palpebra chiusa l'occhio si muove (sogna), e alla fine filtra una luce calda
@@ -957,16 +987,16 @@ scena({
         psFilo(g, bozza, hsl(290, 90, 66), w * 0.7, 0.5 * q);
         psNube(g, 0, 0, W * 1.2, W * 0.7, 20, 0.3 * T(8.5, 13) * (1 - T(13.4, 16)));
       }
-      ocOcchio(g, W, ap, s, { forza: fE, rp, sx, sy, fr: T(27.5, 32), hf: 280 + 9 * (ts - 27), ts, w: w * Math.sqrt(Math.min(Z, 3)), pelle: 7 });
+      ocOcchio(g, W, ap, s, { forza: fE, rp, sx, sy, fr: T(27.5, 32), hf: 280 + 9 * (ts - 27), ts, w: w * Math.sqrt(Math.min(Z, 3)), pelle: 7, vis });
       g.restore();
-      pup = [cx + sx, cy + sy, rp * R];
+      pup = rp * R < vis + 2 ? [cx + sx, cy + sy, rp * R] : null;   // se la pupilla copre tutto lo schermo non serve ritagliare
     }
     // ---- il tunnel dentro la pupilla ----
     const fT = T(40.5, 44.5) * (1 - T(54.5, 57.5));
     if (fT > 0.01) {
       g.save();
       if (pup) { g.beginPath(); g.arc(pup[0], pup[1], pup[2], 0, TAU); g.clip(); }
-      ocTunnel(g, U, cx, cy, ts, s, 200 + ts * 14, fT, w);
+      ocTunnel(g, U, cx, cy, ts, s, 200 + ts * 14, fT, w, L, A);
       g.restore();
     }
     // ---- il caleidoscopio: otto spicchi, poi dodici ----
@@ -985,7 +1015,7 @@ scena({
       g.save(); g.translate(cx, cy);
       g.globalCompositeOperation = 'lighter';
       psNube(g, 0, 0, U * 0.9, U * 0.7, 215, 0.22 * fR * (0.8 + s.bassi));
-      ocRuota(g, U, ts, s, fR, w, T);
+      ocRuota(g, U, ts, s, fR, w, T, L, A);
       g.restore();
     }
     // ---- la visione ----

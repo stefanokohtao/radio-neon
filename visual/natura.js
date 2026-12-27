@@ -463,9 +463,14 @@ scena({
     const camAl = x => 0.006 * x + 2.2 * liscio((x - 10) / 13) + 0.7 * liscio((x - 47) / 8);
     const camDi = t => camAl(tempoAllora(s, ABISSO_V, t)) + 0.32 * liscio((t - i4) / s.durate[3]) - 0.07 * liscio((t - i7) / 6), cam = camDi(ts);
     const chiaro = 1 - 0.93 * trv(7, 21);
-    const mare = g.createLinearGradient(0, 0, 0, A);
-    mare.addColorStop(0, hsl(196, 80, 4 + 26 * chiaro)); mare.addColorStop(0.5, hsl(205, 75, 3 + 12 * chiaro)); mare.addColorStop(1, hsl(222, 70, 2 + 5 * chiaro));
-    sfondo(g, L, A, s, mare, 0.5);
+    // la sfumatura del mare si rifà solo quando cambia (dopo la discesa resta uguale per quasi tutta la storia)
+    const chiave = A + ':' + chiaro.toFixed(4);
+    if (st.mareChiave !== chiave) {
+      const mare = g.createLinearGradient(0, 0, 0, A);
+      mare.addColorStop(0, hsl(196, 80, 4 + 26 * chiaro)); mare.addColorStop(0.5, hsl(205, 75, 3 + 12 * chiaro)); mare.addColorStop(1, hsl(222, 70, 2 + 5 * chiaro));
+      st.mare = mare; st.mareChiave = chiave;
+    }
+    sfondo(g, L, A, s, st.mare, 0.5);
     // I · la superficie vista da sotto: cielo chiaro che tremola, il sole, i raggi
     const yS = A * (0.1 - cam);
     if (yS > -A * 0.06 && chiaro > 0.05) {
@@ -1275,12 +1280,23 @@ scena({
       }
       g.globalCompositeOperation = 'lighter'; g.fillStyle = rg; g.fill(rag); g.globalCompositeOperation = 'source-over';
     }
-    const { ritte, archi } = cerchioPietre(L, U, oriz);
-    // i posatoi per l'atto V: architravi e cime delle pietre più alte
-    const posti = archi.map(([x0, x1, y]) => [x0 + U * 0.012, x1 - U * 0.012, y]);
-    for (const [x, b, wd, h, piatta] of ritte) if (!piatta) posti.push([x - wd * 0.22, x + wd * 0.22, b - h]);
-    const lungo = posti.reduce((t, p) => t + p[1] - p[0], 0);
-    const posto = j => { let d = (j + 0.5) / st.posati * lungo; for (const [x0, x1, y] of posti) { if (d <= x1 - x0) return [x0 + d, y]; d -= x1 - x0; } return [posti[0][0], posti[0][2]]; };
+    // le pietre, la terra e i posatoi non cambiano: si preparano una volta per ogni misura della tela
+    if (!st.geo || st.geo.L !== L || st.geo.A !== A) {
+      const { ritte, archi } = cerchioPietre(L, U, oriz);
+      // i posatoi per l'atto V: architravi e cime delle pietre più alte
+      const posti = archi.map(([x0, x1, y]) => [x0 + U * 0.012, x1 - U * 0.012, y]);
+      for (const [x, b, wd, h, piatta] of ritte) if (!piatta) posti.push([x - wd * 0.22, x + wd * 0.22, b - h]);
+      const lungo = posti.reduce((t, p) => t + p[1] - p[0], 0);
+      const dove = j => { let d = (j + 0.5) / st.posati * lungo; for (const [x0, x1, y] of posti) { if (d <= x1 - x0) return [x0 + d, y]; d -= x1 - x0; } return [posti[0][0], posti[0][2]]; };
+      const terra = new Path2D(); terra.moveTo(0, A);
+      for (let i = 0; i <= 40; i++) { const x = i / 40 * L; terra.lineTo(x, oriz + Math.sin(i * 0.5) * A * 0.012 + Math.sin(i * 0.17 + 1) * A * 0.02); }
+      terra.lineTo(L, A); terra.closePath();
+      const pie = new Path2D();
+      ritte.forEach(([x, b, wd, h, piatta], i) => pietra(pie, x, b, wd, h, piatta, i + 1));
+      for (const [x0, x1, y, sp] of archi) { pie.moveTo(x0, y + sp); pie.lineTo(x0 + sp * 0.15, y); pie.lineTo(x1 - sp * 0.15, y); pie.lineTo(x1, y + sp); pie.closePath(); }
+      st.geo = { L, A, ritte, archi, terra, pie, posti: Array.from({ length: st.posati }, (_, j) => dove(j)) };
+    }
+    const { ritte, archi } = st.geo, posto = j => st.geo.posti[j];
     // lo stormo: nuvola libera, gruppi che arrivano, forme nel cielo, discesa al riposo
     const t = s.fase * 0.9, cresce = 0.6 + 0.4 * trv(6, 20);
     const C = [L * (0.5 + 0.22 * Math.sin(t * 0.13)), A * (0.28 + 0.07 * Math.sin(t * 0.19 + 1))];
@@ -1439,10 +1455,7 @@ scena({
       g.globalCompositeOperation = 'source-over';
     }
     // la terra con le colline
-    const terra = new Path2D(); terra.moveTo(0, A);
-    for (let i = 0; i <= 40; i++) { const x = i / 40 * L; terra.lineTo(x, oriz + Math.sin(i * 0.5) * A * 0.012 + Math.sin(i * 0.17 + 1) * A * 0.02); }
-    terra.lineTo(L, A); terra.closePath();
-    g.fillStyle = '#08030c'; g.fill(terra);
+    g.fillStyle = '#08030c'; g.fill(st.geo.terra);
     // I-IV · la via di luce del sole che entra dalla porta del trilite
     const kv = 0.9 * (1 - trv(33, 42));
     if (kv > 0.01) {
@@ -1451,9 +1464,7 @@ scena({
       g.globalCompositeOperation = 'lighter'; g.fillStyle = vg; g.fill(via); g.globalCompositeOperation = 'source-over';
     }
     // le pietre: controluce arancio al tramonto, bordo d'argento al chiaro di luna
-    const pie = new Path2D();
-    ritte.forEach(([x, b, wd, h, piatta], i) => pietra(pie, x, b, wd, h, piatta, i + 1));
-    for (const [x0, x1, y, sp] of archi) { pie.moveTo(x0, y + sp); pie.lineTo(x0 + sp * 0.15, y); pie.lineTo(x1 - sp * 0.15, y); pie.lineTo(x1, y + sp); pie.closePath(); }
+    const pie = st.geo.pie;
     g.fillStyle = '#0a0410'; g.fill(pie);
     neon(g, pie, hsl(25 - 170 * notte, 100, lerp(55, 70, notte)), w, (0.25 + s.bassi * 0.4) * (1 - 0.3 * notte + 0.3 * kl * notte), false);
     // V-VII · i segni incisi sulle pietre si accendono: spirali, coppelle con anelli, un triskele sull'architrave

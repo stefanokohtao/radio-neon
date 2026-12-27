@@ -76,6 +76,58 @@ function fenDove(tn) {
   return [x, y];
 }
 
+// Velocità (19/12/2026): sul Mac le passate larghe di neon() (alone a 7 e 3 volte lo spessore) sono la parte più cara di
+// ogni linea. Per i disegni che stanno fermi nel mondo (il nido, i rami già posati del rogo) gli aloni si preparano una volta
+// su una tela e si ristampano; la passata di colore resta vettoriale, così il tratto resta nitido. La tela si rifà quando
+// cambia il disegno o quando l'ingrandimento si sposta di più del 3% (gli aloni allora sono larghi ±3%: non si vede).
+const FEN_STAMPI = new Map();
+function fenStampo(nome, chiave, k, box, w, prepara) {
+  let c = FEN_STAMPI.get(nome);
+  if (c && c.chiave === chiave && Math.abs(k / c.k - 1) <= 0.03) return c;
+  const pad = 4 * w, x0 = box[0] - pad, y0 = box[1] - pad, L = Math.ceil((box[2] + pad - x0) * k), A = Math.ceil((box[3] + pad - y0) * k);
+  if (!(L >= 1 && A >= 1) || L * A > 8e6) return null;
+  const cnv = c ? c.cnv : document.createElement('canvas');
+  cnv.width = L; cnv.height = A;   // così è anche vuota
+  const x = cnv.getContext('2d');
+  x.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); prepara(x); x.setTransform(1, 0, 0, 1, 0, 0);
+  c = { chiave, k, cnv, x0, y0, lw: L / k, la: A / k }; FEN_STAMPI.set(nome, c);
+  return c;
+}
+// le due passate larghe di neon() (le stesse, con forza F)
+function fenAloni(x, p, col, w, F) {
+  const op = x.globalCompositeOperation;
+  x.globalCompositeOperation = 'lighter'; x.strokeStyle = col;
+  x.globalAlpha = Math.min(1, 0.09 * F); x.lineWidth = w * 7; x.stroke(p);
+  x.globalAlpha = Math.min(1, 0.22 * F); x.lineWidth = w * 3; x.stroke(p);
+  x.globalAlpha = 1; x.globalCompositeOperation = op;
+}
+// la passata di colore (e l'anima) di neon()
+function fenNucleo(g, p, col, w, forza, anima) {
+  const op = g.globalCompositeOperation;
+  g.globalCompositeOperation = 'lighter'; g.strokeStyle = col;
+  g.globalAlpha = Math.min(1, 0.85 * forza); g.lineWidth = w; g.stroke(p);
+  if (anima) { g.strokeStyle = 'rgba(255,255,255,.6)'; g.globalAlpha = Math.min(1, 0.55 * forza); g.lineWidth = w * 0.4; g.stroke(p); }
+  g.globalAlpha = 1; g.globalCompositeOperation = op;
+}
+// come neon(), ma con gli aloni presi dalla tela «nome» (preparata con forza F: va data la forza più alta possibile)
+function fenNeonFisso(g, nome, chiave, p, col, w, forza, F, k, box, anima = false) {
+  if (forza <= 0.01) return;
+  const c = fenStampo(nome, chiave + '|' + Math.round(w * k * 1000), k, box, w, x => fenAloni(x, p, col, w, F));
+  if (!c) { neon(g, p, col, w, forza, anima); return; }
+  const op = g.globalCompositeOperation;
+  g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, forza / F);
+  g.drawImage(c.cnv, c.x0, c.y0, c.lw, c.la);
+  g.globalAlpha = 1; g.globalCompositeOperation = op;
+  fenNucleo(g, p, col, w, forza, anima);
+}
+const FEN_NIDO_BOX = [-0.47, -0.16, 0.47, 0.24];   // dove stanno i rametti e la conca del nido (mondo)
+// colori CSS hsl → [r, g, b] 0…255 (per unire il tramonto alla sfumatura del cielo)
+function fenRgb(h, s, l) {
+  h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
+  const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); };
+  return [f(0), f(8), f(4)];
+}
+
 let FEN = null;   // disegni fissi (nido, rupe, monti): fatti una volta sola
 function fenFissi() {
   if (FEN) return FEN;
@@ -280,23 +332,47 @@ function fenice(g, s, o) {
 }
 
 // ---- gli atti nuovi della fenice (16/12/2026): il canto al sole e il nido di mirra ----
-// la ruota del sole che risponde al canto: corone di petali, tacche, raggi e perle che girano in versi opposti
-// e si accendono una dopo l'altra (unità: lo strato del sole)
-function fenRuota(g, s, x, y, a, tn, w) {
-  const e = tn - FEN_CANTO, q = j => morbido(e, 1 + j * 1.5, 3.5 + j * 1.5), K = 0.62 * (1 + s.bassi * 0.05 + s.colpo * 0.03);
+// le tre corone che girano senza cambiare forma (petali, tacche, perle): centro (x, y), grandezza K, giro «rot», crescita q
+function fenPetali(p, x, y, K, rot, q0) {
   const pt = (an, r) => [x + Math.cos(an) * r * K, y + Math.sin(an) * r * K];
-  const petali = new Path2D(), tacche = new Path2D(), raggi = new Path2D(), perle = new Path2D();
-  const q0 = q(0), q1 = q(1), q2 = q(2), q3 = q(3);
-  if (q0 > 0.01) for (let lay = 0; lay < 2; lay++) for (let i = 0; i < 12; i++) {   // due giri di petali di loto
-    const an = (i + lay * 0.5) * TAU / 12 + tn * 0.07, d = TAU / 24 * 0.92, r0 = 0.36, r1 = r0 + (lay ? 0.09 : 0.17) * q0, m = (r0 + r1) / 2 + 0.02;
+  for (let lay = 0; lay < 2; lay++) for (let i = 0; i < 12; i++) {   // due giri di petali di loto
+    const an = (i + lay * 0.5) * TAU / 12 + rot, d = TAU / 24 * 0.92, r0 = 0.36, r1 = r0 + (lay ? 0.09 : 0.17) * q0, m = (r0 + r1) / 2 + 0.02;
     const A1 = pt(an - d, r0), B1 = pt(an - d * 0.8, m), C1 = pt(an, r1), D1 = pt(an + d * 0.8, m), E1 = pt(an + d, r0);
-    petali.moveTo(A1[0], A1[1]); petali.quadraticCurveTo(B1[0], B1[1], C1[0], C1[1]); petali.quadraticCurveTo(D1[0], D1[1], E1[0], E1[1]);
-    if (!lay) { const M = pt(an, r0 + 0.02), N = pt(an, r1 - 0.035); petali.moveTo(M[0], M[1]); petali.lineTo(N[0], N[1]); }
+    p.moveTo(A1[0], A1[1]); p.quadraticCurveTo(B1[0], B1[1], C1[0], C1[1]); p.quadraticCurveTo(D1[0], D1[1], E1[0], E1[1]);
+    if (!lay) { const M = pt(an, r0 + 0.02), N = pt(an, r1 - 0.035); p.moveTo(M[0], M[1]); p.lineTo(N[0], N[1]); }
   }
-  if (q1 > 0.01) {   // la corona delle tacche
-    cerchio(tacche, x, y, 0.56 * K); cerchio(tacche, x, y, 0.61 * K);
-    for (let i = 0; i < 60; i++) { const an = i * TAU / 60 - tn * 0.05, M = pt(an, 0.567), N = pt(an, i % 5 ? 0.59 : 0.603); tacche.moveTo(M[0], M[1]); tacche.lineTo(N[0], N[1]); }
-  }
+}
+function fenTacche(p, x, y, K, rot) {   // la corona delle tacche
+  const pt = (an, r) => [x + Math.cos(an) * r * K, y + Math.sin(an) * r * K];
+  cerchio(p, x, y, 0.56 * K); cerchio(p, x, y, 0.61 * K);
+  for (let i = 0; i < 60; i++) { const an = i * TAU / 60 + rot, M = pt(an, 0.567), N = pt(an, i % 5 ? 0.59 : 0.603); p.moveTo(M[0], M[1]); p.lineTo(N[0], N[1]); }
+}
+function fenPerle(p, x, y, K, rot) {   // la corona di fuori: perle e piccoli soli
+  const pt = (an, r) => [x + Math.cos(an) * r * K, y + Math.sin(an) * r * K];
+  cerchio(p, x, y, 0.9 * K); cerchio(p, x, y, 1.0 * K);
+  for (let i = 0; i < 32; i++) { const an = i * TAU / 32 + rot, [px, py] = pt(an, 0.95), gr = i % 4 ? 0.014 : 0.034; cerchio(p, px, py, gr * K); if (!(i % 4)) cerchio(p, px, py, 0.012 * K); }
+}
+// una corona al neon: cresciuta del tutto, i suoi aloni vengono da una tela (vedi fenStampo) che gira e si ingrandisce con lei
+const FEN_K0 = 0.62;
+function fenCorona(g, nome, costruisci, x, y, K, rot, q, col, w, forza, F, k) {
+  if (forza <= 0.01) return;
+  const p = new Path2D(); costruisci(p, x, y, K, rot, q);
+  const c = q >= 1 && fenStampo(nome, Math.round(w * k * 1000), k, [-1.05 * FEN_K0, -1.05 * FEN_K0, 1.05 * FEN_K0, 1.05 * FEN_K0], w,
+    xx => { const p0 = new Path2D(); costruisci(p0, 0, 0, FEN_K0, 0, 1); fenAloni(xx, p0, col, w, F); });
+  if (!c) { neon(g, p, col, w, forza, false); return; }
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(K / FEN_K0, K / FEN_K0);
+  g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, forza / F);
+  g.drawImage(c.cnv, c.x0, c.y0, c.lw, c.la);
+  g.restore();
+  fenNucleo(g, p, col, w, forza, false);
+}
+// la ruota del sole che risponde al canto: corone di petali, tacche, raggi e perle che girano in versi opposti
+// e si accendono una dopo l'altra (unità: lo strato del sole; k: la sua scala sullo schermo)
+function fenRuota(g, s, x, y, a, tn, w, k) {
+  const e = tn - FEN_CANTO, q = j => morbido(e, 1 + j * 1.5, 3.5 + j * 1.5), K = FEN_K0 * (1 + s.bassi * 0.05 + s.colpo * 0.03);
+  const pt = (an, r) => [x + Math.cos(an) * r * K, y + Math.sin(an) * r * K];
+  const raggi = new Path2D();
+  const q0 = q(0), q1 = q(1), q2 = q(2), q3 = q(3);
   if (q2 > 0.01) for (let i = 0; i < 48; i++) {   // raggi: lance, lingue ondulate e raggi corti, lunghi quanto la musica
     const an = i * TAU / 48 - tn * 0.04, r0 = 0.64, v = s.v[i];
     if (i % 4 === 0) { const r1 = r0 + (0.13 + 0.13 * v) * q2, M = pt(an - 0.032, r0), N = pt(an, r1), O = pt(an + 0.032, r0); raggi.moveTo(M[0], M[1]); raggi.lineTo(N[0], N[1]); raggi.lineTo(O[0], O[1]); }
@@ -304,14 +380,10 @@ function fenRuota(g, s, x, y, a, tn, w) {
     else { const M = pt(an, r0), N = pt(an, r0 + (0.04 + 0.06 * v) * q2); raggi.moveTo(M[0], M[1]); raggi.lineTo(N[0], N[1]); }
   }
   if (q2 > 0.01) cerchio(raggi, x, y, 0.64 * K);
-  if (q3 > 0.01) {   // la corona di fuori: perle e piccoli soli
-    cerchio(perle, x, y, 0.9 * K); cerchio(perle, x, y, 1.0 * K);
-    for (let i = 0; i < 32; i++) { const an = i * TAU / 32 + tn * 0.09, [px, py] = pt(an, 0.95), gr = i % 4 ? 0.014 : 0.034; cerchio(perle, px, py, gr * K); if (!(i % 4)) cerchio(perle, px, py, 0.012 * K); }
-  }
-  neon(g, petali, hsl(44, 100, 62), w, a * q0 * (0.55 + s.medi * 0.6), false);
-  neon(g, tacche, hsl(30, 100, 60), w * 0.8, a * q1 * (0.45 + s.alti * 0.6), false);
+  if (q0 > 0.01) fenCorona(g, 'ruotaPetali', fenPetali, x, y, K, tn * 0.07, q0, hsl(44, 100, 62), w, a * q0 * (0.55 + s.medi * 0.6), 1.15, k);
+  if (q1 > 0.01) fenCorona(g, 'ruotaTacche', fenTacche, x, y, K, -tn * 0.05, q1, hsl(30, 100, 60), w * 0.8, a * q1 * (0.45 + s.alti * 0.6), 1.05, k);
   neon(g, raggi, hsl(18, 100, 60), w, a * q2 * (0.5 + s.bassi * 0.6), false);
-  neon(g, perle, hsl(50, 100, 70), w * 0.8, a * q3 * (0.5 + s.colpo * 0.5), false);
+  if (q3 > 0.01) fenCorona(g, 'ruotaPerle', fenPerle, x, y, K, tn * 0.09, q3, hsl(50, 100, 70), w * 0.8, a * q3 * (0.5 + s.colpo * 0.5), 1, k);
   g.globalCompositeOperation = 'lighter';
   luce(g, x, y, 1.15 * K, 38, a * (0.22 + s.bassi * 0.15));
   g.globalCompositeOperation = 'source-over';
@@ -370,12 +442,30 @@ function fenPira() {
     rami.push({ a: [lato * (0.06 + r() * 0.19), 0.035 + r() * 0.035], b: [-lato * (0.005 + r() * 0.05), -0.13 - giro * 0.05 - r() * 0.05], c: (r() - 0.5) * 0.07, foglie: i % 3 === 0 ? 2 + Math.floor(r() * 2) : 0, cannella: i % 5 === 4 });
   }
   FEN_PIRA = rami;
+  let x0 = 9, y0 = 9, x1 = -9, y1 = -9;   // dove stanno i rami posati (con un margine per foglie e cannella)
+  for (const ra of rami) {
+    const [ax, ay] = ra.a, [bx, by] = ra.b, mx = (ax + bx) / 2 - (by - ay) * ra.c, my = (ay + by) / 2 + (bx - ax) * ra.c;
+    for (const [x, y] of [[ax, ay], [bx, by], [mx, my]]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  }
+  rami.box = [x0 - 0.08, y0 - 0.08, x1 + 0.08, y1 + 0.08];
   return rami;
 }
 const fenRamoQuando = i => FEN_MIRRA + 1.1 + i * 0.27;   // quando la fenice lascia cadere il ramo i
-function fenRogo(g, s, a, tn, w) {
-  const legno = new Path2D(), foglie = new Path2D(), gocce = [];
-  fenPira().forEach((ra, i) => {
+// un ramo da (ax, ay) a (bx, by): il legno (con la cannella arrotolata) e le foglioline
+function fenRamo(legno, foglie, ra, i, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, nx = -dy, ny = dx, mx = (ax + bx) / 2 + nx * ra.c, my = (ay + by) / 2 + ny * ra.c;
+  legno.moveTo(ax, ay); legno.quadraticCurveTo(mx, my, bx, by);
+  if (ra.cannella) { spirale(legno, bx, by, 0.004, 0.016, 1.4, i, 1); spirale(legno, ax, ay, 0.004, 0.016, 1.4, i + 2, -1); }   // la cannella: una scorza arrotolata
+  else for (let j = 1; j <= ra.foglie; j++) {   // le foglioline della mirra, a coppie
+    const u = j / (ra.foglie + 1.2) + 0.12, px = lerp(lerp(ax, mx, u), lerp(mx, bx, u), u), py = lerp(lerp(ay, my, u), lerp(my, by, u), u);
+    for (const l of [-1, 1]) { const ex = px + dx * 0.1 + nx * 0.14 * l, ey = py + dy * 0.1 + ny * 0.14 * l; foglie.moveTo(px, py); foglie.quadraticCurveTo(px + nx * 0.1 * l, py + ny * 0.1 * l, ex, ey); foglie.quadraticCurveTo(px + dx * 0.12, py + dy * 0.12, px, py); }
+  }
+}
+let FEN_POSATI = null;   // i primi n rami già posati sul nido (non si muovono più): { n, legno, foglie }
+function fenRogo(g, s, a, tn, w, kM) {
+  const legno = new Path2D(), foglie = new Path2D(), legnoM = new Path2D(), foglieM = new Path2D(), gocce = [], rami = fenPira();
+  let n = 0;
+  rami.forEach((ra, i) => {
     const e = tn - fenRamoQuando(i);
     if (e < 0) return;
     let [ax, ay] = ra.a, [bx, by] = ra.b;
@@ -383,19 +473,36 @@ function fenRogo(g, s, a, tn, w) {
       const k = liscio(e / 0.9), [fx, fy] = fenDove(fenRamoQuando(i)), an = e * 5 + i, lu = 0.11;
       ax = lerp(fx - Math.cos(an) * lu, ax, k); ay = lerp(fy + 0.14 - Math.sin(an) * lu, ay, k * k);
       bx = lerp(fx + Math.cos(an) * lu, bx, k); by = lerp(fy + 0.14 + Math.sin(an) * lu, by, k * k);
-    }
-    const dx = bx - ax, dy = by - ay, nx = -dy, ny = dx, mx = (ax + bx) / 2 + nx * ra.c, my = (ay + by) / 2 + ny * ra.c;
-    legno.moveTo(ax, ay); legno.quadraticCurveTo(mx, my, bx, by);
-    if (ra.cannella) { spirale(legno, bx, by, 0.004, 0.016, 1.4, i, 1); spirale(legno, ax, ay, 0.004, 0.016, 1.4, i + 2, -1); }   // la cannella: una scorza arrotolata
-    else for (let j = 1; j <= ra.foglie; j++) {   // le foglioline della mirra, a coppie
-      const u = j / (ra.foglie + 1.2) + 0.12, px = lerp(lerp(ax, mx, u), lerp(mx, bx, u), u), py = lerp(lerp(ay, my, u), lerp(my, by, u), u);
-      for (const l of [-1, 1]) { const ex = px + dx * 0.1 + nx * 0.14 * l, ey = py + dy * 0.1 + ny * 0.14 * l; foglie.moveTo(px, py); foglie.quadraticCurveTo(px + nx * 0.1 * l, py + ny * 0.1 * l, ex, ey); foglie.quadraticCurveTo(px + dx * 0.12, py + dy * 0.12, px, py); }
-    }
+      fenRamo(legnoM, foglieM, ra, i, ax, ay, bx, by);
+    } else if (i === n) n++;
+    fenRamo(legno, foglie, ra, i, ax, ay, bx, by);
     if (e >= 0.9) gocce.push([bx, by, i]);
   });
-  g.strokeStyle = `rgba(30,12,4,${0.85 * a})`; g.lineWidth = w * 3.2; g.stroke(legno);   // il legno scuro, con l'orlo acceso
-  neon(g, legno, hsl(24, 100, 52), w * 1.1, a * (0.42 + s.bassi * 0.3), false);
-  neon(g, foglie, hsl(80, 85, 56), w * 0.6, a * (0.4 + s.alti * 0.5), false);
+  // i rami posati: aloni e legno scuro dalle tele (vedi fenStampo); quelli che cadono si disegnano come sempre
+  if (n && (!FEN_POSATI || FEN_POSATI.n !== n)) {
+    const lp = new Path2D(), fp = new Path2D();
+    for (let i = 0; i < n; i++) fenRamo(lp, fp, rami[i], i, rami[i].a[0], rami[i].a[1], rami[i].b[0], rami[i].b[1]);
+    FEN_POSATI = { n, legno: lp, foglie: fp };
+  }
+  const P = n ? FEN_POSATI : null, chiave = n + '|' + Math.round(w * kM * 1000);
+  const scuro = P && fenStampo('rogoScuro', chiave, kM, rami.box, w, x => { x.strokeStyle = 'rgba(30,12,4,.85)'; x.lineWidth = w * 3.2; x.stroke(P.legno); });
+  if (scuro) {   // il legno scuro, con l'orlo acceso
+    g.globalAlpha = Math.min(1, a); g.drawImage(scuro.cnv, scuro.x0, scuro.y0, scuro.lw, scuro.la); g.globalAlpha = 1;
+    g.strokeStyle = `rgba(30,12,4,${0.85 * a})`; g.lineWidth = w * 3.2; g.stroke(legnoM);
+  } else { g.strokeStyle = `rgba(30,12,4,${0.85 * a})`; g.lineWidth = w * 3.2; g.stroke(legno); }
+  const rami2 = [[legno, legnoM, P && P.legno, 'rogoLegno', hsl(24, 100, 52), w * 1.1, a * (0.42 + s.bassi * 0.3), 0.72],
+    [foglie, foglieM, P && P.foglie, 'rogoFoglie', hsl(80, 85, 56), w * 0.6, a * (0.4 + s.alti * 0.5), 0.9]];
+  for (const [tutto, cade, posati, nome, col, ww, forza, F] of rami2) {
+    if (forza <= 0.01) continue;
+    const c = posati && fenStampo(nome, chiave, kM, rami.box, w, x => fenAloni(x, posati, col, ww, F));
+    if (!c) { neon(g, tutto, col, ww, forza, false); continue; }
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, forza / F);
+    g.drawImage(c.cnv, c.x0, c.y0, c.lw, c.la);
+    g.globalAlpha = 1;
+    fenAloni(g, cade, col, ww, forza);
+    fenNucleo(g, tutto, col, ww, forza, false);
+    g.globalCompositeOperation = 'source-over';
+  }
   g.globalCompositeOperation = 'lighter';   // le lacrime di resina in cima ai rami
   for (const [x, y, i] of gocce) if (i % 2) luce(g, x, y, 0.009 + 0.004 * Math.sin(s.t * 3 + i), 42 + (i % 3) * 8, a * (0.45 + 0.35 * Math.sin(s.t * 2.3 + i * 1.7) + s.colpo * 0.3));
   g.globalCompositeOperation = 'source-over';
@@ -425,7 +532,7 @@ scena({
   foto: 64,
   disegna(g, L, A, s, st) {
     const U = Math.min(L, A), tn = s.ts, ts = fenT(tn), F = fenFissi(), wpx = Math.max(1, U * 0.0026);   // ts: il copione; tn: il tempo vero
-    if (!st.stelle) { const r = caso(5); st.stelle = Array.from({ length: 110 }, () => [r(), r(), r()]); st.scintille = []; st.acc = 0; st.accF = 0; st.ph = 0; st.verso = 1; }
+    if (!st.stelle) { const r = caso(5); st.stelle = Array.from({ length: 110 }, () => [r(), r(), r()]); st.scintille = []; st.acc = 0; st.accF = 0; st.ph = 0; st.verso = 1; st.giro = 1; }
     // gli atti nuovi: il canto al sole (la fenice si sposta, il sole le viene incontro), poi il tramonto e il nido di mirra
     const canto = morbido(tn, FEN_CANTO, FEN_CANTO + 3.5) * (1 - morbido(tn, FEN_MIRRA - 1.5, FEN_MIRRA + 1.5));
     const versoSole = morbido(tn, FEN_CANTO, FEN_CANTO + 4), tram = morbido(tn, FEN_MIRRA - 1, FEN_ROGO - 3);   // restano fino alla fine
@@ -440,16 +547,30 @@ scena({
     const strato = f => { const k = kS(f); g.setTransform(k, 0, 0, k, L / 2 - cx * f * k, A / 2 - cy * f * k); return k; };
     const giorno0 = morbido(ts, 35, 42) * (1 - morbido(ts, 46, 53)), giorno = giorno0 * (1 - 0.5 * tram), notte = 1 - giorno;
     const pira = morbido(tn, FEN_MIRRA + 0.5, FEN_MIRRA + 2) * (1 - morbido(ts, FEN_SCOPPIO - 0.2, FEN_SCOPPIO + 2));   // il rogo: brucia con la fenice
+    // le tele della ruota e del rogo servono solo nei loro atti: poi si lasciano andare (memoria)
+    if (canto <= 0.01) for (const n of ['ruotaPetali', 'ruotaTacche', 'ruotaPerle']) FEN_STAMPI.delete(n);
+    if (pira <= 0.01) { for (const n of ['rogoScuro', 'rogoLegno', 'rogoFoglie']) FEN_STAMPI.delete(n); FEN_POSATI = null; }
     const fuoco = (curva(FEN_FIAMMA, ts)[0] + 0.5 * finestra(ts, 48.3, 50.2, 1.4)) * (1 + s.bassi * 0.22);
     // cielo: notte, bagliore del fuoco, alba durante il volo, poi di nuovo notte (copre sempre tutta la tela)
     const c = curva(FEN_CIELO, ts), oriz = A / 2 + (0.14 - cy * 0.25) * kS(0.25);
-    const cielo = g.createLinearGradient(0, 0, 0, Math.max(oriz, 1));
-    cielo.addColorStop(0, hsl(c[0], c[1], c[2])); cielo.addColorStop(0.55, hsl(c[3], c[4], c[5])); cielo.addColorStop(1, hsl(c[6], c[7], c[8]));
-    g.fillStyle = cielo; g.fillRect(0, 0, L, A);
-    if (tram * giorno0 > 0.01) {   // il tramonto: il cielo in alto si fa viola scuro, in basso rosso
-      const d = g.createLinearGradient(0, 0, 0, Math.max(oriz, 1)), q = tram * giorno0;
-      d.addColorStop(0, `rgba(14,4,44,${0.7 * q})`); d.addColorStop(0.6, `rgba(110,10,70,${0.4 * q})`); d.addColorStop(1, `rgba(255,70,10,${0.3 * q})`);
-      g.fillStyle = d; g.fillRect(0, 0, L, Math.max(oriz, 1));
+    const qT = tram * giorno0, Y = Math.max(oriz, 1);
+    if (qT > 0.01) {   // il tramonto: il cielo in alto si fa viola scuro, in basso rosso. È un velo sopra la sfumatura del cielo,
+      // già sommato qui ai colori della sfumatura (una sola passata a tutta tela invece di due)
+      const H = Math.max(Y, A), cielo = g.createLinearGradient(0, 0, 0, H), C = [fenRgb(c[0], c[1], c[2]), fenRgb(c[3], c[4], c[5]), fenRgb(c[6], c[7], c[8])];
+      const V = [[0, 14, 4, 44, 0.7 * qT], [0.6, 110, 10, 70, 0.4 * qT], [1, 255, 70, 10, 0.3 * qT]];
+      const mix = (a, b, u) => a.map((x, j) => x + (b[j] - x) * u);
+      const stop = u => {
+        const cs = u < 0.55 ? mix(C[0], C[1], u / 0.55) : mix(C[1], C[2], (u - 0.55) / 0.45);
+        const vv = u < 0.6 ? mix(V[0].slice(1), V[1].slice(1), u / 0.6) : mix(V[1].slice(1), V[2].slice(1), (u - 0.6) / 0.4), al = vv[3];
+        return `rgb(${cs.map((x, j) => (x * (1 - al) + vv[j] * al).toFixed(1)).join(',')})`;
+      };
+      for (let i = 0; i <= 20; i++) cielo.addColorStop(i / 20 * Y / H, stop(i / 20));
+      if (Y < H) cielo.addColorStop(Y / H, `rgb(${C[2].map(x => x.toFixed(1)).join(',')})`);
+      g.fillStyle = cielo; g.fillRect(0, 0, L, A);
+    } else {
+      const cielo = g.createLinearGradient(0, 0, 0, Y);
+      cielo.addColorStop(0, hsl(c[0], c[1], c[2])); cielo.addColorStop(0.55, hsl(c[3], c[4], c[5])); cielo.addColorStop(1, hsl(c[6], c[7], c[8]));
+      g.fillStyle = cielo; g.fillRect(0, 0, L, A);
     }
     g.globalCompositeOperation = 'lighter';
     for (const [x, y, k] of st.stelle) luce(g, x * L, y * oriz, U * 0.0035 * (0.6 + k), 200 + k * 100, notte * (0.2 + 0.4 * Math.sin(s.t * 1.4 + k * 40) + s.alti * 0.3));
@@ -459,7 +580,7 @@ scena({
       const k = strato(0.12), sx = -0.8 + 0.3 * versoSole, sy = lerp(0.3, -0.3, giorno0) + 0.1 * versoSole + 0.3 * tram, raggi = new Path2D();
       soleS = [L / 2 + (sx - cx * 0.12) * k, A / 2 + (sy - cy * 0.12) * k];
       luce(g, sx, sy, 1.1, 30, 0.45 * giorno);
-      if (canto > 0.01) { fenRuota(g, s, sx, sy, canto, tn, wpx / k); g.globalCompositeOperation = 'lighter'; }
+      if (canto > 0.01) { fenRuota(g, s, sx, sy, canto, tn, wpx / k, k); g.globalCompositeOperation = 'lighter'; }
       for (let i = 0; i < 36; i++) { const a = i * TAU / 36 + s.t * 0.04, r1 = 0.2 + 0.12 * s.v[(i * 5) % 48] + (i % 2) * 0.06; raggi.moveTo(sx + Math.cos(a) * 0.15, sy + Math.sin(a) * 0.15); raggi.lineTo(sx + Math.cos(a) * r1, sy + Math.sin(a) * r1); }
       neon(g, raggi, hsl(38, 100, 62), wpx / k, giorno * (0.5 + s.medi * 0.6), false);
       g.globalCompositeOperation = 'lighter';
@@ -498,7 +619,7 @@ scena({
     luce(g, 0, -0.02, 0.5 + fuoco * 0.9, 22, 0.25 + fuoco * 0.5 + s.colpo * 0.15);
     g.globalCompositeOperation = 'source-over';
     g.fillStyle = '#140804'; g.fill(F.cavo);
-    neon(g, F.dietro, hsl(25, 90, 45), w * 0.8, 0.45 + s.bassi * 0.4, false);
+    fenNeonFisso(g, 'nidoDietro', '', F.dietro, hsl(25, 90, 45), w * 0.8, 0.45 + s.bassi * 0.4, 0.85, k, FEN_NIDO_BOX);
     g.globalCompositeOperation = 'lighter';
     const brace = Math.max(1 - fuoco * 1.5, 0.3);
     for (const [x, y, q] of F.braci) luce(g, x, y, 0.035 + 0.02 * q, 15 + q * 25, brace * (0.35 + 0.45 * Math.sin(s.t * (2 + q * 3) + q * 20) + s.bassi * 0.5));
@@ -508,19 +629,21 @@ scena({
     if (uovo > 0.01) fenUovo(g, s, Math.min(1, uovo), morbido(ts, 10, 12.8) * (1 - morbido(ts, 50, 52)), w);
     fenFiamme(g, fuoco, s, 0.085, 1, w);
     if (pira > 0.01) {   // il nido di mirra: i rami che la fenice lascia cadere, poi l'incenso
-      fenRogo(g, s, pira, tn, w);
+      fenRogo(g, s, pira, tn, w, k);
       const fumo = morbido(uM, 0.3, 0.75) * pira;
       if (fumo > 0.01) fenIncenso(g, s, fumo, tn, w);
     }
     g.fillStyle = '#1c0d06'; g.fill(F.conca);
-    neon(g, F.davanti, hsl(28, 95, 48), w * 0.8, 0.45 + s.bassi * 0.5 + fuoco * 0.3, false);
-    neon(g, F.conca, hsl(20, 100, 50), w, 0.4 + s.colpo * 0.4, false);
+    fenNeonFisso(g, 'nidoDavanti', '', F.davanti, hsl(28, 95, 48), w * 0.8, 0.45 + s.bassi * 0.5 + fuoco * 0.3, 1.5, k, FEN_NIDO_BOX);
+    fenNeonFisso(g, 'nidoConca', '', F.conca, hsl(20, 100, 50), w, 0.4 + s.colpo * 0.4, 0.8, k, FEN_NIDO_BOX);
     // la fenice
     const nasce = morbido(ts, 23, 25.5);
     if (nasce > 0.01 && ts < FEN_SCOPPIO) {
       const v1 = fenDove(tn - 0.05), v2 = fenDove(tn + 0.05), vx = (v2[0] - v1[0]) / 0.1, vy = (v2[1] - v1[1]) / 0.1;
       if (canto > 0.3) st.verso = -1;   // canta girata verso il sole
       else if (Math.abs(vx) > 0.05) st.verso = vx > 0 ? 1 : -1;
+      // la testa si gira in un terzo di secondo (prima saltava di colpo dall'altra parte)
+      st.giro += clamp(st.verso - st.giro, -6 * s.dt, 6 * s.dt);
       const B = 0.55 * lerp(0.45, 1, morbido(ts, 23, 27.5)), incl = clamp(vx * 0.22, -0.45, 0.45);
       const ap = morbido(ts, 26, 30), amp = (lerp(0.12, 0.35, morbido(ts, 29, 31)) + 0.65 * finestra(ts, 34.5, 50, 2)) * (1 - 0.5 * canto);
       st.ph += s.dt * (0.35 + s.energia * 1.4) * (lerp(3, 7, morbido(ts, 33, 35)) + 4 * morbido(ts, 47.5, 49)) * (1 - 0.5 * canto);
@@ -529,12 +652,12 @@ scena({
       if (aur > 0.01) fenAureola(g, s, bx, by - 0.05, aur, w);
       if (canto > 0.01) fenStormo(g, s, bx, by, canto, tn, w);
       g.save(); g.translate(bx, by); g.rotate(incl); g.scale(B, B);
-      const punte = fenice(g, s, { ap, batt, verso: st.verso, coda: Math.PI / 2 - clamp(vx, -1.2, 1.2) * 0.55 + vy * 0.2, forza: nasce * (1 + brucia * 0.8), w: w / B });
+      const punte = fenice(g, s, { ap, batt, verso: st.giro, coda: Math.PI / 2 - clamp(vx, -1.2, 1.2) * 0.55 + vy * 0.2, forza: nasce * (1 + brucia * 0.8), w: w / B });
       if (brucia > 0.01) fenFiamme(g, 0.9 * brucia, s, 0.3, 1.6, w / B);   // prima di diventare scintille prende fuoco
       g.restore();
       const co = Math.cos(incl), si = Math.sin(incl);
       if (canto > 0.01) {   // il canto esce dal becco e va al sole (sullo schermo, perché il sole sta in uno strato lontano)
-        const px = st.verso * 0.2 * B, py = -0.445 * B, becco = [L / 2 + (bx + co * px - si * py - cx) * k, A / 2 + (by + si * px + co * py - cy) * k];
+        const px = st.giro * 0.2 * B, py = -0.445 * B, becco = [L / 2 + (bx + co * px - si * py - cx) * k, A / 2 + (by + si * px + co * py - cy) * k];
         g.setTransform(1, 0, 0, 1, 0, 0);
         fenCanto(g, s, becco, soleS, canto, tn, U, wpx);
         strato(1);
@@ -677,7 +800,9 @@ const LAB_SPADA = 41, LAB_NOTTE = 82;   // quando cominciano i due atti nuovi (s
 const LAB_COLPI = [2.6, 4.1, 5.5], LAB_AFFONDO = 7.2;   // il duello: tre colpi sul corno, poi l'affondo (secondi dentro l'atto)
 
 // la testa del Minotauro, di fronte (unità: circa la metà della sua altezza; origine tra gli occhi)
-function minotauro(g, s, st, ts, a, w) {
+let LAB_TESTA = null;   // le parti fisse della testa (corna, muso, occhi, dettagli, anello): preparate una volta sola
+function labTesta() {
+  if (LAB_TESTA) return LAB_TESTA;
   const corna = new Path2D(), muso = new Path2D(), dett = new Path2D(), oro = new Path2D();
   for (const l of [1, -1]) {
     corna.moveTo(l * 0.42, -0.5);
@@ -695,8 +820,15 @@ function minotauro(g, s, st, ts, a, w) {
   muso.bezierCurveTo(0.15, 1.08, 0.34, 0.95, 0.32, 0.6);
   muso.bezierCurveTo(0.38, 0.25, 0.62, -0.2, 0.5, -0.62);
   muso.quadraticCurveTo(0, -0.8, -0.5, -0.62);
-  for (let k = -1; k <= 1; k++) spirale(dett, k * 0.17, -0.55 + Math.abs(k) * 0.04, 0.01, 0.07, 1.3, ts * 0.8 + k, 1);   // riccioli sulla fronte
   cerchio(oro, 0, 0.92, 0.15);   // l'anello al naso
+  const occhi = new Path2D();
+  for (const l of [1, -1]) { occhi.moveTo(l * 0.1, -0.12); occhi.quadraticCurveTo(l * 0.24, -0.24, l * 0.38, -0.2); occhi.quadraticCurveTo(l * 0.26, -0.06, l * 0.1, -0.12); }
+  LAB_TESTA = { corna, muso, dett, oro, occhi };
+  return LAB_TESTA;
+}
+function minotauro(g, s, st, ts, a, w) {
+  const T = labTesta(), corna = T.corna, muso = T.muso, occhi = T.occhi, dett = new Path2D(T.dett), oro = new Path2D(T.oro);   // copie: si aggiungono riccioli e labrys
+  for (let k = -1; k <= 1; k++) spirale(dett, k * 0.17, -0.55 + Math.abs(k) * 0.04, 0.01, 0.07, 1.3, ts * 0.8 + k, 1);   // riccioli sulla fronte
   // la labrys, la doppia ascia di Creta, che gira sopra le corna
   const q = 0.72 + 0.28 * Math.cos(ts * 0.9), yA = -2.25;
   oro.moveTo(0, yA - 0.6); oro.lineTo(0, yA + 0.55);
@@ -705,8 +837,6 @@ function minotauro(g, s, st, ts, a, w) {
     oro.moveTo(e * 0.06, yA - 0.16); oro.quadraticCurveTo(e * 0.3, yA - 0.2, e * 0.62, yA - 0.48); oro.quadraticCurveTo(e * 0.42, yA, e * 0.62, yA + 0.48); oro.quadraticCurveTo(e * 0.3, yA + 0.2, e * 0.06, yA + 0.16); oro.closePath();
     oro.moveTo(e * 0.5, yA - 0.3); oro.quadraticCurveTo(e * 0.36, yA, e * 0.5, yA + 0.3);
   }
-  const occhi = new Path2D();
-  for (const l of [1, -1]) { occhi.moveTo(l * 0.1, -0.12); occhi.quadraticCurveTo(l * 0.24, -0.24, l * 0.38, -0.2); occhi.quadraticCurveTo(l * 0.26, -0.06, l * 0.1, -0.12); }
   const ira = 0.6 + s.colpo * 0.8 + s.bassi * 0.4;
   g.globalCompositeOperation = 'lighter';
   luce(g, 0, -0.2, 2.6, 350, a * (0.25 + s.colpo * 0.2));
@@ -1071,15 +1201,27 @@ scena({
     const rosso = morbido(ts, 26, 29) * (1 - morbido(ts, 36, 40)) * (1 - morbido(eS, 7.2, 10.5));   // il labirinto si tinge di rosso quando si sveglia il Minotauro
     neon(g, Z.anelli, hsl(lerp(45, 350, rosso), 100, 55), w * 0.8, 0.3 + s.medi * 0.3, false);
     neon(g, Z.fregio, hsl(lerp(45, 350, rosso), 100, 62), w * 0.8, (0.35 + s.alti * 0.6) * morbido(ts, 0.5, 4), false);
-    // il seme: la croce, poi i quattro angoli, poi i punti
-    const seme = new Path2D(), punte = [];
-    Z.croce.forEach(sg => { const p = spezzata(seme, sg, morbido(ts, 1, 3)); if (p && ts < 3.2) punte.push(p); });
-    Z.angoli.forEach((ang, i) => ang.forEach(sg => { const p = spezzata(seme, sg, morbido(ts, 2.8 + i * 0.35, 4.6 + i * 0.35)); if (p && ts < 4.8 + i * 0.35) punte.push(p); }));
-    const puntini = new Path2D();
-    [[2, -2], [2, 2], [-2, 2], [-2, -2]].forEach(([x, y], i) => { const a = morbido(ts, 5 + i * 0.3, 5.4 + i * 0.3); if (a > 0) cerchio(puntini, x, y, 0.16 * a); });
-    // i muri: ogni arco unisce due capi, dal più piccolo al più grande
-    const muri = new Path2D(), fine = morbido(ts, 11.4, 12.4) * (1 - morbido(ts, 12.4, 13.5));
-    Z.muri.forEach((m, i) => { const a0 = 6 + i * 0.62, p = spezzata(muri, m, clamp((ts - a0) / 1.1, 0, 1)); if (p && ts < a0 + 1.15) punte.push(p); });
+    // il seme: la croce, poi i quattro angoli, poi i punti; i muri: ogni arco unisce due capi, dal più piccolo al più grande.
+    // Da 11,5 s del copione è tutto finito e non cambia più: le linee si preparano una volta sola (Z.fatto)
+    const fine = morbido(ts, 11.4, 12.4) * (1 - morbido(ts, 12.4, 13.5)), punte = [];
+    let seme, puntini, muri;
+    if (ts >= 11.5) {
+      if (!Z.fatto) {
+        seme = new Path2D(); puntini = new Path2D(); muri = new Path2D();
+        Z.croce.forEach(sg => spezzata(seme, sg, 1));
+        Z.angoli.forEach(ang => ang.forEach(sg => spezzata(seme, sg, 1)));
+        [[2, -2], [2, 2], [-2, 2], [-2, -2]].forEach(([x, y]) => cerchio(puntini, x, y, 0.16));
+        Z.muri.forEach(m => spezzata(muri, m, 1));
+        Z.fatto = { seme, puntini, muri };
+      }
+      ({ seme, puntini, muri } = Z.fatto);
+    } else {
+      seme = new Path2D(); puntini = new Path2D(); muri = new Path2D();
+      Z.croce.forEach(sg => { const p = spezzata(seme, sg, morbido(ts, 1, 3)); if (p && ts < 3.2) punte.push(p); });
+      Z.angoli.forEach((ang, i) => ang.forEach(sg => { const p = spezzata(seme, sg, morbido(ts, 2.8 + i * 0.35, 4.6 + i * 0.35)); if (p && ts < 4.8 + i * 0.35) punte.push(p); }));
+      [[2, -2], [2, 2], [-2, 2], [-2, -2]].forEach(([x, y], i) => { const a = morbido(ts, 5 + i * 0.3, 5.4 + i * 0.3); if (a > 0) cerchio(puntini, x, y, 0.16 * a); });
+      Z.muri.forEach((m, i) => { const a0 = 6 + i * 0.62, p = spezzata(muri, m, clamp((ts - a0) / 1.1, 0, 1)); if (p && ts < a0 + 1.15) punte.push(p); });
+    }
     const mino = finestra(ts, 27, 37.5, 2.5) * (1 - rompe);   // il Minotauro c'è finché Teseo non lo manda in pezzi
     const hM = lerp(lerp(185, 350, rosso), 42, morbido(ts, 38, 43)), forzaM = (0.75 + s.bassi * 0.5 + fine * 1.2 + rosso * s.colpo * 0.8) * (1 - 0.35 * mino);
     neon(g, muri, hsl(hM, 100, 58), w * 1.7, forzaM, ts < 26 || ts > 38);   // durante il Minotauro senza anima bianca (più leggero)
@@ -1092,10 +1234,15 @@ scena({
     // il filo di Arianna, con il gomitolo all'ingresso e la torcia di Teseo in testa
     const vFilo = morbido(ts, 12.3, 13) * (1 - 0.7 * morbido(ts, 36, 41));
     if (vFilo > 0.01) {
-      const filo = new Path2D(); spezzata(filo, Z.filo, Math.min(fino, daOro));
+      const fFilo = Math.min(fino, daOro);
+      let filo;
+      if (fFilo >= 1) filo = Z.filoIntero || (Z.filoIntero = (p => (spezzata(p, Z.filo, 1), p))(new Path2D()));   // il filo intero non cambia: preparato una volta
+      else { filo = new Path2D(); spezzata(filo, Z.filo, fFilo); }
       neon(g, filo, hsl(355, 100, 58), w * 1.1, vFilo * (0.8 + s.medi * 0.5), ts < 26.5);
       if (daOro < 1) {   // dove la torcia è già ripassata, il filo diventa d'oro
-        const oro = new Path2D(); labFiloDa(oro, Z.filo, daOro);
+        let oro;
+        if (daOro <= 0) oro = Z.filoOro || (Z.filoOro = (p => (labFiloDa(p, Z.filo, 0), p))(new Path2D()));   // tutto d'oro: preparato una volta
+        else { oro = new Path2D(); labFiloDa(oro, Z.filo, daOro); }
         neon(g, oro, hsl(46, 100, 62), w * 1.1, vFilo * (0.8 + s.medi * 0.5), false);
         const tor = finestra(eS, 9.2, 13.9, 0.8);
         if (tor > 0.01) { g.globalCompositeOperation = 'lighter'; luce(g, torcia[0], torcia[1], 3.2, 28, 0.3 * tor); luce(g, torcia[0], torcia[1] - 0.1, 0.7 + s.colpo * 0.4 + Math.sin(tn * 23) * 0.08, 38, tor); g.globalCompositeOperation = 'source-over'; }

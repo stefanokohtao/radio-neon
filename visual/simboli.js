@@ -206,8 +206,12 @@ scena({
 
     // cielo e stelle
     const viola = tra(sv, 36, 40) * (1 - tra(sv, 49, 54));
-    const fondo = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(L, A) * 0.75);
-    fondo.addColorStop(0, hsl(lerp(228, 285, viola), 55, lerp(10, 13, viola))); fondo.addColorStop(1, '#020108');
+    const kF = cx + ',' + cy + ',' + L + ',' + A + ',' + viola;   // la sfumatura del cielo si rifà solo quando cambia
+    if (st.fondoK !== kF) {
+      st.fondoK = kF; st.fondo = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(L, A) * 0.75);
+      st.fondo.addColorStop(0, hsl(lerp(228, 285, viola), 55, lerp(10, 13, viola))); st.fondo.addColorStop(1, '#020108');
+    }
+    const fondo = st.fondo;
     sfondo(g, L, A, s, fondo, lerp(0.52, 0.65, tra(sv, 47, 50)));   // scia sempre sopra 0,5: così nessun alone resta «incollato»
     const vs = lerp(0.6, 0.35, sali) + 0.6 * tra(sv, 48, 54);
     g.fillStyle = '#e4ecff';
@@ -457,8 +461,12 @@ scena({
         i ? p.lineTo(x, y) : p.moveTo(x, y);
         if (i >= 26) i > 26 ? p2.lineTo(x2, y2) : p2.moveTo(x2, y2);
       }
-      const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rB1);
-      gr.addColorStop(0, hsl(320, 100, 62)); gr.addColorStop(0.3, hsl(42, 100, 60)); gr.addColorStop(0.65, hsl(172, 100, 56)); gr.addColorStop(1, hsl(228, 100, 62));
+      const kB = cx + ',' + cy + ',' + rB1;   // la sfumatura dei bracci non cambia: si fa una volta sola
+      if (st.braccioK !== kB) {
+        const gb = st.braccioG = g.createRadialGradient(cx, cy, 0, cx, cy, rB1); st.braccioK = kB;
+        gb.addColorStop(0, hsl(320, 100, 62)); gb.addColorStop(0.3, hsl(42, 100, 60)); gb.addColorStop(0.65, hsl(172, 100, 56)); gb.addColorStop(1, hsl(228, 100, 62));
+      }
+      const gr = st.braccioG;
       neon(g, p, gr, w * 1.3, (0.5 + s.bassi * 0.5) * bracci, false);
       neonLieve(g, p2, gr, w * 0.6, 0.45 * bracci);
       g.globalCompositeOperation = 'lighter';   // polvere di stelle che scorre lungo i bracci
@@ -734,6 +742,12 @@ scena({
         return 11.5 + i * 0.45;
       });
       st.lucciole = Array.from({ length: 40 }, (_, i) => [hash(i * 3.1), hash(i * 5.7), hash(i * 9.3)]);
+      // forme che non cambiano: preparate una volta sola (mani, legna del fuoco, fili verso il sole)
+      st.mani = MANI.map(([x, y, r, kk, , sp]) => { const p = new Path2D(); mano(p, x * U, y * U, kk * U, r, sp); return p; });
+      st.legna = new Path2D(); const lx0 = 0, ly0 = 0.3 * U;
+      st.legna.moveTo(lx0 - 0.07 * U, ly0 + 0.015 * U); st.legna.lineTo(lx0 + 0.07 * U, ly0 - 0.01 * U); st.legna.moveTo(lx0 - 0.07 * U, ly0 - 0.01 * U); st.legna.lineTo(lx0 + 0.07 * U, ly0 + 0.015 * U);
+      st.fili = new Path2D(); const sx0 = 0, sy0 = -0.02 * U;
+      st.motivi.forEach((m, i) => { if (i) { st.fili.moveTo(m.c[0], m.c[1]); st.fili.quadraticCurveTo((m.c[0] + sx0) / 2 + m.c[1] * 0.3, (m.c[1] + sy0) / 2 - m.c[0] * 0.3, sx0, sy0); } });
     }
     const FX = 0, FY = 0.3 * U, SX = 0, SY = -0.02 * U;   // il fuoco e il grande sole (rispetto al centro)
     const [tx, ty] = fiaccola(tv, U);
@@ -803,7 +817,7 @@ scena({
       for (let j = 0; j < 8; j++) { const b = hash(i * 13 + j) * TAU, d = K * (0.8 + hash(i * 7 + j) * 0.7) * (0.4 + 0.6 * soffio); luce(g, X + Math.cos(b) * d, Y + Math.sin(b) * d, K * 0.14, hh, 0.45 * a); }
       if (tv - t0 < 1.2) luce(g, X, Y, K * 3, hh + 10, 0.5 * (1 - (tv - t0) / 1.2));
       g.globalCompositeOperation = 'source-over';
-      const p = new Path2D(); mano(p, X, Y, K, r, sp);
+      const p = st.mani[i];
       g.globalAlpha = 0.9 * a; g.fillStyle = '#1d140e'; g.fill(p); g.globalAlpha = 1;
       neon(g, p, hsl(hh, 100, 62), w * 0.7, (0.35 + s.v[i * 4 + 2] * 0.6 + s.colpo * 0.4) * a, false);
     });
@@ -908,8 +922,7 @@ scena({
       g.globalCompositeOperation = 'source-over';
       neon(g, fiamme, hsl(30, 100, 58), w * 0.9, 0.75 * fuoco);
       neonLieve(g, cuore, hsl(50, 100, 75), w * 0.7, 0.8 * fuoco);
-      const legna = new Path2D(); legna.moveTo(FX - 0.07 * U, FY + 0.015 * U); legna.lineTo(FX + 0.07 * U, FY - 0.01 * U); legna.moveTo(FX - 0.07 * U, FY - 0.01 * U); legna.lineTo(FX + 0.07 * U, FY + 0.015 * U);
-      neon(g, legna, hsl(20, 80, 40), w * 1.6, 0.7 * fuoco, false);
+      neon(g, st.legna, hsl(20, 80, 40), w * 1.6, 0.7 * fuoco, false);
       // scintille: salgono dal fuoco; nell'atto V vanno verso il sole
       g.globalCompositeOperation = 'lighter';
       const versoSole = tra(sv, 46, 50);
@@ -965,14 +978,13 @@ scena({
     // il grande sole a spirale: tutte le incisioni gli mandano un filo di luce
     if (sole > 0.01) {
       const R = U * 0.3 * sole * (1 + s.bassi * 0.06 + s.colpo * 0.04), giri = lerp(1, 4, sole), rr = -ts * 0.8;
-      const sp = new Path2D(), raggi = new Path2D(), anelli = new Path2D(), fili = new Path2D();
+      const sp = new Path2D(), raggi = new Path2D(), anelli = new Path2D(), fili = st.fili;
       spirale(sp, SX, SY, R * 0.03, R * 0.6, giri, rr, 1);
       cerchio(anelli, SX, SY, R * 0.68); cerchio(anelli, SX, SY, R * 0.74);
       for (let i = 0; i < 24; i++) {
         const a = ts * 0.15 + i * TAU / 24, r1 = R * (0.98 + 0.3 * s.v[i * 2] + (i % 2) * 0.12);
         raggi.moveTo(SX + Math.cos(a) * R * 0.82, SY + Math.sin(a) * R * 0.82); raggi.lineTo(SX + Math.cos(a) * r1, SY + Math.sin(a) * r1);
       }
-      st.motivi.forEach((m, i) => { if (i) { fili.moveTo(m.c[0], m.c[1]); fili.quadraticCurveTo((m.c[0] + SX) / 2 + m.c[1] * 0.3, (m.c[1] + SY) / 2 - m.c[0] * 0.3, SX, SY); } });
       g.globalCompositeOperation = 'lighter'; luce(g, SX, SY, R * 1.6, 40, 0.5 * sole); luce(g, SX, SY, R * 0.4, 50, 0.9 * sole); g.globalCompositeOperation = 'source-over';
       g.setLineDash([U * 0.02, U * 0.05]); g.lineDashOffset = -ts * U * 0.25;
       neon(g, fili, hsl(45, 100, 65), w * 0.6, 0.45 * sole * tra(sv, 49, 52), false);
@@ -1170,7 +1182,8 @@ scena({
     // le stelle: nell'atto IV girano attorno alla cima dell'albero (il polo) e lasciano una scia ad arco, lunga quanto corrono
     const poloY = base + (y0 - 0.03 * U) * z, cg = Math.cos(giro), sg = Math.sin(giro), scia = corsa * 0.5;
     const scie = scia > 0.01 ? [new Path2D(), new Path2D(), new Path2D()] : null;
-    g.fillStyle = '#e8eeff';
+    // (le stelle vanno in 16 gruppi di trasparenza, un riempimento per gruppo invece di 160)
+    const NB = 16, gruppi = new Array(NB + 1).fill(null);
     st.stelle.forEach(([x, y, k, f], i) => {
       let px = x * L, py = y * A * 0.97;
       if (giro > 0 && giro < TAU) {
@@ -1179,8 +1192,11 @@ scena({
       }
       if (py > base - U * 0.02 || px < 0 || px > L || py < 0) return;
       const a = vs * (0.3 + 0.7 * Math.abs(Math.sin(ts * (0.4 + k) + f))) * (0.7 + s.alti * 0.6), r = U * (0.001 + k * 0.002);
-      g.globalAlpha = Math.min(1, a); g.fillRect(px - r, py - r, 2 * r, 2 * r);
+      const b = Math.round(Math.min(1, a) * NB); if (b <= 0) return;
+      (gruppi[b] || (gruppi[b] = new Path2D())).rect(px - r, py - r, 2 * r, 2 * r);
     });
+    g.fillStyle = '#e8eeff';
+    for (let b = 1; b <= NB; b++) if (gruppi[b]) { g.globalAlpha = b / NB; g.fill(gruppi[b]); }
     g.globalAlpha = 1;
     if (scie) {
       // altre stelle, che si vedono solo mentre il cielo corre: riempiono gli angoli che girando resterebbero vuoti
@@ -1393,7 +1409,14 @@ scena({
         const b = s.v[n % 48]; luce(g, x, y, U * 0.008 * (0.7 + b * 2.2), lerp(h0 + 90 + (n % 7) * 18 + stag, 108 + (n % 7) * 5, 0.8 * rosso), 0.35 + b * 0.7);
       } else luce(g, x, y, U * 0.009 * (0.6 + o.punte[i + 3]), hT + 60, 0.75);
     }
-    for (let i = 0; i < r.punte.length; i += 4) luce(g, r.punte[i], r.punte[i + 1], U * 0.006, h0 - 90, 0.4 + s.bassi * 0.4);
+    // le luci sulle punte delle radici sono tutte uguali: quattro dischi sovrapposti che rifanno la sfumatura di luce(),
+    // quattro riempimenti in tutto invece di 128 immagini (erano la parte più pesante della scena)
+    if (r.punte.length) {
+      const rr = U * 0.006, al = Math.min(1, 0.4 + s.bassi * 0.4), hr = h0 - 90, dischi = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+      for (let i = 0; i < r.punte.length; i += 4) { const x = r.punte[i], y = r.punte[i + 1]; [1, 0.7, 0.42, 0.16].forEach((k, j) => cerchio(dischi[j], x, y, rr * k)); }
+      [[hsl(hr, 100, 50), 0.05], [hsl(hr, 100, 55), 0.12], [hsl(hr, 100, 72), 0.43], ['#fff', 0.37]].forEach(([c, a], j) => { g.fillStyle = c; g.globalAlpha = al * a; g.fill(dischi[j]); });
+      g.globalAlpha = 1;
+    }
     // il germoglio buca la terra: uno sbuffo di luce
     const sb = tv - 12.5;
     if (sb > 0 && sb < 1.6) for (let i = 0; i < 14; i++) {

@@ -1087,7 +1087,7 @@ final class Barretta: NSObject, WKScriptMessageHandler, WKNavigationDelegate, NS
 
 // MARK: - App
 
-final class Delegato: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate {
+final class Delegato: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler, NSWindowDelegate {
     var finestra: NSWindow!
     var web: WKWebView!
     let servitore = Servitore()
@@ -1108,7 +1108,11 @@ final class Delegato: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigatio
         finestra.minSize = NSSize(width: 960, height: 660)
         finestra.isReleasedWhenClosed = false   // chiusa, la finestra grande resta pronta: la radio continua e il pannello la riapre
         finestra.center()
-        if !IN_PROVA { finestra.setFrameAutosaveName("RadioNeon") }
+        if !IN_PROVA {
+            finestra.setFrameAutosaveName("RadioNeon")
+            finestra.collectionBehavior = [.fullScreenPrimary]   // anche se l'app è partita senza icona (--avvio)
+            finestra.delegate = self
+        }
         else {
             // la finestra di prova resta davanti e su ogni scrivania: se sparisse dalla vista il Mac non farebbe più
             // disegnare i visual e le prove fallirebbero per caso (successo il 13/12/2026 durante il revisore)
@@ -1121,6 +1125,9 @@ final class Delegato: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigatio
         conf.mediaTypesRequiringUserActionForPlayback = []
         conf.preferences.isElementFullscreenEnabled = true
         conf.websiteDataStore = .nonPersistent()
+        // Il visual a tutto schermo lo fa l'app (19/12/2026): il «tutto schermo» della pagina (requestFullscreen) non partiva
+        // quando la radio era stata aperta dalla barretta dell'accensione. La pagina chiede, la finestra va a tutto schermo.
+        conf.userContentController.add(self, name: "finestra")
         web = WKWebView(frame: .zero, configuration: conf)
         web.setValue(false, forKey: "drawsBackground")
         web.uiDelegate = self
@@ -1166,6 +1173,15 @@ final class Delegato: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigatio
         finestra.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
+    /// La pagina chiede il visual a tutto schermo (sì/no): la finestra grande entra o esce dal tutto schermo del Mac.
+    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard m.frameInfo.isMainFrame, m.name == "finestra", let d = m.body as? [String: Any], let si = d["tuttoSchermo"] as? Bool else { return }
+        if IN_PROVA { return }   // le finestre di prova restano come sono
+        if finestra.styleMask.contains(.fullScreen) != si { finestra.toggleFullScreen(nil) }
+    }
+    /// Uscita dal tutto schermo anche con il tasto verde, il menu o Esc del Mac: la pagina torna normale.
+    func windowDidExitFullScreen(_ n: Notification) { web.evaluateJavaScript("window.uscitaTuttoSchermo && uscitaTuttoSchermo()", completionHandler: nil) }
+    func windowDidEnterFullScreen(_ n: Notification) { web.evaluateJavaScript("window.entrataTuttoSchermo && entrataTuttoSchermo()", completionHandler: nil) }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { mostraGrande(); return false }
 
     /// Per le prove: stato della pagina in JSON e foto della finestra (e del pannello, se c'è), poi l'app si chiude.

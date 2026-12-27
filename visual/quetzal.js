@@ -29,6 +29,19 @@ const CIELO_C = [[56, 245, 60, 3, 255, 55, 8, 240, 50, 14], [70, 245, 60, 3, 255
   [92, 232, 60, 9, 282, 50, 22, 18, 90, 42], [100, 215, 60, 17, 300, 50, 36, 34, 100, 58]];
 
 // ---------------- la foresta delle nuvole e il quetzal (0-41) ----------------
+// il ramo dove si posa, le bromelie e gli avocado: non cambiano mai, si preparano una volta sola
+const RAMO = (() => {
+  const ry = BY + 0.34 * SC, ramo = new Path2D(), ramo2 = new Path2D(), foglie = new Path2D(), avocado = new Path2D();
+  ramo.moveTo(-1.6, ry + 0.05); ramo.quadraticCurveTo(-0.6, ry - 0.01, -0.02, ry); ramo.lineTo(0.05, ry - 0.012);
+  ramo2.moveTo(-1.6, ry + 0.075); ramo2.quadraticCurveTo(-0.6, ry + 0.02, -0.02, ry + 0.012);
+  for (let i = 0; i < 14; i++) {
+    const x = -1.2 + i * 0.075 + hash(i) * 0.03, y = ry + 0.05 * Math.pow((0.05 - x) / 1.65, 2) * 1.5 - 0.005;
+    if (x > -0.25 && x < -0.0) continue;
+    for (let j = 0; j < 5; j++) { const a = -Math.PI / 2 + (j - 2) * 0.45; foglie.moveTo(x, y); foglie.quadraticCurveTo(x + Math.cos(a) * 0.02, y + Math.sin(a) * 0.035, x + Math.cos(a) * 0.035, y + Math.sin(a) * 0.04); }
+  }
+  for (let i = 0; i < 3; i++) { const x = -0.5 + i * 0.16, y = ry + 0.035 + i * 0.004; avocado.moveTo(x + 0.012, y + 0.02); avocado.ellipse(x, y + 0.02, 0.012, 0.018, 0, 0, TAU); avocado.moveTo(x, y); avocado.lineTo(x, y + 0.004); }
+  return { ry, ramo, ramo2, foglie, avocado };
+})();
 function foresta(g, L, A, U, s, ts, w0) {
   const b = volo(ts);
   let [cx, cy, z] = curva(CAM, ts);
@@ -69,19 +82,13 @@ function foresta(g, L, A, U, s, ts, w0) {
   }
   // il ramo dove si posa, con le bromelie e gli avocado selvatici (il cibo del quetzal)
   const k1 = U * z; M.vista(g, L, A, k1, cx, cy);
-  const w = w0 / k1, ry = BY + 0.34 * SC, ramo = new Path2D(), foglie = new Path2D();
-  ramo.moveTo(-1.6, ry + 0.05); ramo.quadraticCurveTo(-0.6, ry - 0.01, -0.02, ry); ramo.lineTo(0.05, ry - 0.012);
-  const ramo2 = new Path2D(); ramo2.moveTo(-1.6, ry + 0.075); ramo2.quadraticCurveTo(-0.6, ry + 0.02, -0.02, ry + 0.012);
-  for (let i = 0; i < 14; i++) {
-    const x = -1.2 + i * 0.075 + hash(i) * 0.03, y = ry + 0.05 * Math.pow((0.05 - x) / 1.65, 2) * 1.5 - 0.005;
-    if (x > -0.25 && x < -0.0) continue;
-    for (let j = 0; j < 5; j++) { const a = -Math.PI / 2 + (j - 2) * 0.45; foglie.moveTo(x, y); foglie.quadraticCurveTo(x + Math.cos(a) * 0.02, y + Math.sin(a) * 0.035, x + Math.cos(a) * 0.035, y + Math.sin(a) * 0.04); }
-  }
+  const w = w0 / k1, { ry, ramo, ramo2, foglie, avocado } = RAMO;
   g.globalCompositeOperation = 'source-over'; g.strokeStyle = '#030807'; g.lineWidth = 0.022; g.stroke(ramo);
   neon(g, ramo, hsl(150, 70, 40), w, 0.6, false); neon(g, ramo2, hsl(170, 70, 35), w * 0.7, 0.35, false);
   neon(g, foglie, hsl(110, 100, 50), w * 0.8, 0.55 + s.medi * 0.3, false);
   g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 3; i++) { const x = -0.5 + i * 0.16, y = ry + 0.035 + i * 0.004; const av = new Path2D(); av.ellipse(x, y + 0.02, 0.012, 0.018, 0, 0, TAU); av.moveTo(x, y); av.lineTo(x, y + 0.004); neon(g, av, hsl(95, 100, 50), w * 0.8, 0.6, false); luce(g, x, y + 0.02, 0.03, 90, 0.25 + s.bassi * 0.2); }
+  neon(g, avocado, hsl(95, 100, 50), w * 0.8, 0.6, false);   // i tre avocado in una passata sola (non si toccano)
+  for (let i = 0; i < 3; i++) { const x = -0.5 + i * 0.16, y = ry + 0.035 + i * 0.004; luce(g, x, y + 0.02, 0.03, 90, 0.25 + s.bassi * 0.2); }
   g.globalCompositeOperation = 'source-over';
   // il quetzal (piedi sul ramo quando è posato)
   if (ts > 12.4) {
@@ -98,15 +105,28 @@ function foresta(g, L, A, U, s, ts, w0) {
 
 // ---------------- il copricapo di piume dei re (41-56) ----------------
 // le piume del quetzal valevano più dell'oro: le portavano solo re e sacerdoti; l'uccello, spiumato, si rimetteva in libertà
+const SFONDO = {};
+const PC = [0, 0.36];   // il centro del copricapo
+// la fascia d'oro e di turchese: dischi, mosaico e arco non cambiano, si preparano una volta sola
+const FASCIA = (() => {
+  const C = PC, dischi = new Path2D(), mosaico = new Path2D(), arco = new Path2D(), centri = [];
+  for (let i = 0; i < 13; i++) { const a = Math.PI + 0.15 + i / 12 * (Math.PI - 0.3), x = C[0] + Math.cos(a) * 0.12, y = C[1] + Math.sin(a) * 0.12; dischi.moveTo(x + 0.018, y); dischi.arc(x, y, 0.018, 0, TAU); centri.push([x, y]); }
+  for (let r = 0.055; r < 0.1; r += 0.015) for (let i = 0; i < 26; i++) { const a = Math.PI + i / 25 * Math.PI, x = C[0] + Math.cos(a) * r, y = C[1] + Math.sin(a) * r; mosaico.rect(x - 0.005, y - 0.005, 0.01, 0.01); }
+  arco.arc(C[0], C[1], 0.14, Math.PI, TAU); arco.moveTo(C[0] + 0.045, C[1]); arco.arc(C[0], C[1], 0.045, 0, Math.PI, true);
+  return { dischi, mosaico, arco, centri };
+})();
 const FILE = [[46, 0.62, 3.6, QC_ => M.QC], [32, 0.42, 1.8, () => M.QV], [22, 0.2, 0.6, () => [hsl(44, 100, 55), hsl(352, 100, 55), hsl(48, 100, 66)]]];
 function piume(g, L, A, U, s, ts, w0) {
   const z = lerp(1.25, 0.98, morbido(ts, 41, 48)), cx = 0, cy = 0.08;
   g.setTransform(1, 0, 0, 1, 0, 0);
-  const sf = g.createRadialGradient(L / 2, A * 0.75, 0, L / 2, A * 0.75, Math.max(L, A) * 0.8);
-  sf.addColorStop(0, hsl(170, 60, 9)); sf.addColorStop(0.5, hsl(220, 60, 5)); sf.addColorStop(1, hsl(260, 60, 2));
-  g.fillStyle = sf; g.fillRect(0, 0, L, A);
+  if (!SFONDO.sf || SFONDO.L !== L || SFONDO.A !== A) {   // la sfumatura di fondo si crea solo se cambia la tela
+    const sf = g.createRadialGradient(L / 2, A * 0.75, 0, L / 2, A * 0.75, Math.max(L, A) * 0.8);
+    sf.addColorStop(0, hsl(170, 60, 9)); sf.addColorStop(0.5, hsl(220, 60, 5)); sf.addColorStop(1, hsl(260, 60, 2));
+    Object.assign(SFONDO, { sf, L, A });
+  }
+  g.fillStyle = SFONDO.sf; g.fillRect(0, 0, L, A);
   const k = U * z; M.vista(g, L, A, k, cx, cy);
-  const w = w0 / k, C = [0, 0.36], via = morbido(ts, 54.5, 57);   // alla fine le piume volano via
+  const w = w0 / k, C = PC, via = morbido(ts, 54.5, 57);   // alla fine le piume volano via
   g.globalCompositeOperation = 'lighter';
   // polvere d'oro
   for (let i = 0; i < 60; i++) { const x = (hash(i) - 0.5) * 2.2, y = 0.4 - ((s.t * 0.03 * (0.5 + hash(i + 9)) + hash(i * 3)) % 1) * 1.1; luce(g, x, y, 0.008 + 0.01 * hash(i * 7), 45, 0.4 * (0.5 + 0.5 * Math.sin(s.t * 2 + i))); }
@@ -131,12 +151,10 @@ function piume(g, L, A, U, s, ts, w0) {
   // la fascia d'oro e di turchese
   const fascia = morbido(ts, 43, 45.5) * (1 - via);
   if (fascia > 0.01) {
-    const dischi = new Path2D(), mosaico = new Path2D();
-    for (let i = 0; i < 13; i++) { const a = Math.PI + 0.15 + i / 12 * (Math.PI - 0.3), x = C[0] + Math.cos(a) * 0.12, y = C[1] + Math.sin(a) * 0.12; dischi.moveTo(x + 0.018, y); dischi.arc(x, y, 0.018, 0, TAU); luce(g, x, y, 0.04, 45, 0.3 * fascia * (1 + s.colpo)); }
-    for (let r = 0.055; r < 0.1; r += 0.015) for (let i = 0; i < 26; i++) { const a = Math.PI + i / 25 * Math.PI, x = C[0] + Math.cos(a) * r, y = C[1] + Math.sin(a) * r; mosaico.rect(x - 0.005, y - 0.005, 0.01, 0.01); }
+    const { dischi, mosaico, arco, centri } = FASCIA;
+    for (const [x, y] of centri) luce(g, x, y, 0.04, 45, 0.3 * fascia * (1 + s.colpo));
     neon(g, dischi, hsl(46, 100, 62), w, fascia, true);
     neon(g, mosaico, hsl(178, 100, 52), w * 0.6, fascia * 0.7, false);
-    const arco = new Path2D(); arco.arc(C[0], C[1], 0.14, Math.PI, TAU); arco.moveTo(C[0] + 0.045, C[1]); arco.arc(C[0], C[1], 0.045, 0, Math.PI, true);
     neon(g, arco, hsl(46, 100, 60), w * 1.2, fascia, false);
   }
   g.globalCompositeOperation = 'source-over';
@@ -144,6 +162,18 @@ function piume(g, L, A, U, s, ts, w0) {
 
 // ---------------- la riva: il serpente piumato, il rogo, la stella del mattino (56-100) ----------------
 const ROGO = [0.46, 0.2];
+// la costa lontana, la spiaggia e la legna del rogo non cambiano: si preparano una volta sola
+const RIVA = (() => {
+  // la costa lontana: verso il centro si abbassa piano fino all'orizzonte (prima finiva con un gradino a picco)
+  const lont = new Path2D(); lont.moveTo(-1.8, 0.12);
+  for (let i = 0; i <= 30; i++) { const x = -1.8 + i * 0.06, giu = liscio(-x / 0.22); lont.lineTo(x, 0.12 - (0.02 + 0.03 * rumore(i * 0.4, 3) * (x < -0.2 ? 1 : 0.3)) * giu); }
+  lont.lineTo(0, 0.12); lont.closePath();
+  const spiaggia = new Path2D(); spiaggia.moveTo(-0.05, 0.6); spiaggia.bezierCurveTo(0.15, 0.32, 0.3, 0.24, 0.55, 0.215); spiaggia.lineTo(1.8, 0.2); spiaggia.lineTo(1.8, 0.6); spiaggia.closePath();
+  const bordo = new Path2D(); bordo.moveTo(-0.05, 0.6); bordo.bezierCurveTo(0.15, 0.32, 0.3, 0.24, 0.55, 0.215); bordo.lineTo(1.8, 0.2);
+  const legna = new Path2D();
+  for (let i = 0; i < 6; i++) { const a = -0.5 + i * 0.2; legna.moveTo(ROGO[0] - Math.cos(a) * 0.07, ROGO[1] + 0.01 - Math.sin(a) * 0.012); legna.lineTo(ROGO[0] + Math.cos(a) * 0.07, ROGO[1] - 0.01 + Math.sin(a) * 0.012); }
+  return { lont, spiaggia, bordo, legna };
+})();
 function riva(g, L, A, U, s, ts, w0) {
   const z = 1, cx = 0, cy = 0, k = U * z, oriz = A / 2 + 0.12 * k;
   M.cielo(g, L, A, curva(CIELO_C, ts), oriz);
@@ -154,11 +184,9 @@ function riva(g, L, A, U, s, ts, w0) {
   M.vista(g, L, A, k, cx, cy);
   const w = w0 / k;
   // la costa lontana e la spiaggia
-  const lont = new Path2D(); lont.moveTo(-1.8, 0.12); for (let i = 0; i <= 30; i++) { const x = -1.8 + i * 0.06; lont.lineTo(x, 0.12 - 0.02 - 0.03 * rumore(i * 0.4, 3) * (x < -0.2 ? 1 : 0.3)); } lont.lineTo(0, 0.12); lont.closePath();
+  const { lont, spiaggia, bordo, legna } = RIVA;
   g.fillStyle = hsl(255, 40, 6); g.fill(lont); neon(g, lont, hsl(280, 80, 50), w, 0.25, false);
-  const spiaggia = new Path2D(); spiaggia.moveTo(-0.05, 0.6); spiaggia.bezierCurveTo(0.15, 0.32, 0.3, 0.24, 0.55, 0.215); spiaggia.lineTo(1.8, 0.2); spiaggia.lineTo(1.8, 0.6); spiaggia.closePath();
   g.fillStyle = hsl(30, 40, 5); g.fill(spiaggia);
-  const bordo = new Path2D(); bordo.moveTo(-0.05, 0.6); bordo.bezierCurveTo(0.15, 0.32, 0.3, 0.24, 0.55, 0.215); bordo.lineTo(1.8, 0.2);
   neon(g, bordo, hsl(40, 100, 55), w, 0.4 + s.bassi * 0.3, false);
   // le onde che arrivano sulla riva
   const onde = new Path2D();
@@ -188,8 +216,6 @@ function riva(g, L, A, U, s, ts, w0) {
   }
   // il rogo, le scintille, gli uccelli preziosi che volano via dalle ceneri
   g.globalCompositeOperation = 'source-over';
-  const legna = new Path2D();
-  for (let i = 0; i < 6; i++) { const a = -0.5 + i * 0.2; legna.moveTo(ROGO[0] - Math.cos(a) * 0.07, ROGO[1] + 0.01 - Math.sin(a) * 0.012); legna.lineTo(ROGO[0] + Math.cos(a) * 0.07, ROGO[1] - 0.01 + Math.sin(a) * 0.012); }
   neon(g, legna, hsl(25, 90, 45), w, 0.5 * morbido(ts, 66, 70), false);
   M.fuoco(g, ROGO[0], ROGO[1], fuoco, s.t, s, w, morbido(ts, 71.5, 73));
   M.scintille(g, ROGO[0], ROGO[1] - fuoco * 0.5, ts, 74, 14, 140, 7, 0.012, 1, 0.12);

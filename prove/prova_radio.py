@@ -198,7 +198,7 @@ def main():
         controlla(os.path.exists(os.path.join(app, 'Contents', 'Resources', 'pannello.html')), 'pagina del pannello dentro l\'app')
         controlla(os.path.exists(os.path.join(app, 'Contents', 'Resources', 'RadioNeon.icns')), 'icona dentro l\'app')
         visual = os.path.join(app, 'Contents', 'Resources', 'visual')
-        controlla(all(os.path.exists(os.path.join(visual, f + '.js')) for f in ('motore', 'scultura', 'statue', 'geometria', 'simboli', 'natura', 'miti', 'leggende', 'druidi', 'mistica', 'cielo', 'psiche', 'trance', 'dei', 'babilonia', 'mesoamerica', 'maya', 'aztechi', 'quetzal', 'video')),
+        controlla(all(os.path.exists(os.path.join(visual, f + '.js')) for f in ('motore', 'scultura', 'statue', 'geometria', 'simboli', 'natura', 'miti', 'leggende', 'druidi', 'mistica', 'cielo', 'psiche', 'trance', 'dei', 'mesoamerica', 'maya', 'aztechi', 'quetzal', 'montezuma', 'angkor', 'lochness', 'fate', 'davinci', 'anticitera', 'video')),
                   'file dei visual dentro l\'app')
         with open(os.path.join(app, 'Contents', 'Resources', 'stazioni.json'), encoding='utf-8') as f:
             elenco = json.load(f)
@@ -235,7 +235,7 @@ def main():
         controlla(len(trame) == e.get('nuove') and len(trame) >= 30, 'tutte le scene nuove hanno una storia: %d su %s' % (len(trame), e.get('nuove')))
         for id_, (atti, secondi) in sorted(trame.items()):
             controlla(atti == 7 and 95 <= secondi <= 105, 'storia di «%s»: %s atti, %s secondi' % (id_, atti, secondi))
-        controlla(not ({'farfalle', 'drago', 'corvi'} & set(e.get('scene') or [])), 'farfalle, drago e Odino tolti')
+        controlla(not ({'farfalle', 'drago', 'corvi', 'shiva', 'rapanui', 'nabucodonosor'} & set(e.get('scene') or [])), 'farfalle, drago, Odino, Shiva, Rapa Nui e Nabucodonosor tolti')
         controlla(os.path.getsize(foto) > 100000 if os.path.exists(foto) else False, 'foto della finestra')
         # DI.fm e le radio a pagamento sono state tolte: non deve restarne traccia in ciò che l'app contiene
         risorse = os.path.join(app, 'Contents', 'Resources')
@@ -291,8 +291,8 @@ def main():
         giro = e.get('giro') or {}
         scene = giro.get('scene') or []
         attese = {'fiore', 'yantra', 'portale', 'mandala', 'rune', 'spirali', 'albero', 'abisso', 'balene', 'stormo',
-                  'kraken', 'ouroboros', 'horus', 'fenice', 'labirinto', 'ganesh', 'shiva', 'nabucodonosor', 'cerchio', 'quercia', 'awen', 'cervo',
-                  'maya', 'aztechi', 'quetzal',
+                  'kraken', 'ouroboros', 'horus', 'fenice', 'labirinto', 'ganesh', 'cerchio', 'quercia', 'awen', 'cervo',
+                  'maya', 'aztechi', 'quetzal', 'montezuma', 'angkor', 'lochness', 'fate', 'davinci', 'anticitera',
                   'spettro', 'onda', 'anello'}
         controlla(attese <= set(e.get('scene') or []), 'tutte le scene caricate: %d' % len(e.get('scene') or []))
         controlla(len(scene) == len(e.get('scene') or []) and len(scene) >= 24, 'giro di tutte le scene: %d' % len(scene))

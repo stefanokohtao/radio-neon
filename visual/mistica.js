@@ -366,7 +366,10 @@
         if (tr < 1) g.setLineDash([B.lung * tr, B.lung * 2]);
         misFilo(g, B.sag, hsl(h, 55, 78), wu * 0.8, corpo * (0.65 + 0.3 * inh + s.bassi * 0.4), 2.6);
         g.setLineDash([]);
-        if (tr < 1) { const q = B.meta[Math.floor(tr * (B.meta.length - 1))]; luce(g, q[0], q[1], 0.03, h + 30, 1); luce(g, -q[0], q[1], 0.03, h + 30, 1); }
+        if (tr < 1) {   // la punta che traccia il contorno: si spegne piano in fondo, invece di sparire di colpo a 6 s
+          const q = B.meta[Math.floor(tr * (B.meta.length - 1))], fa = 1 - T(5.3, 6);
+          luce(g, q[0], q[1], 0.03, h + 30, fa); luce(g, -q[0], q[1], 0.03, h + 30, fa);
+        }
         misLinea(g, B.interni, hsl(h, 45, 76), wu * 0.6, corpo * T(4.5, 7.5) * 0.8);
         misLinea(g, B.viso, hsl(h, 40, 80), wu * 0.5, corpo * T(5.5, 8.5) * 0.85);
         const wN = corpo * T(7, 10.5);
@@ -623,7 +626,8 @@
           const z = (dV * 0.32 + hash(i * 1.7)) % 1, a = hash(i * 7.9) * TAU, z0 = Math.max(0, z - (0.01 + 0.09 * vV)), ca = Math.cos(a), sa = Math.sin(a);
           const r1 = U * 0.06 + mR * 1.05 * Math.pow(z, 2.3), r0 = U * 0.06 + mR * 1.05 * Math.pow(z0, 2.3), p = i % 2 ? s1 : s2;
           p.moveTo(cx + ca * r0, cy + sa * r0); p.lineTo(cx + ca * r1, cy + sa * r1);
-          if (i % 2 === 0 || vV < 0.5) luce(g, cx + ca * r1, cy + sa * r1, U * (0.004 + 0.013 * z), i % 3 ? 205 : 42, viaggio * Math.min(1, z * 5) * (0.55 + 0.45 * Math.sin(s.t * 3 + i)));
+          const kL = i % 2 === 0 ? 1 : 1 - liscio((vV - 0.4) / 0.2);   // a velocità piena metà delle luci si spegne, ma in dissolvenza
+          if (kL > 0.01) luce(g, cx + ca * r1, cy + sa * r1, U * (0.004 + 0.013 * z), i % 3 ? 205 : 42, kL * viaggio * Math.min(1, z * 5) * (0.55 + 0.45 * Math.sin(s.t * 3 + i)));
         }
         misLinea(g, s1, hsl(205, 100, 80), w * 0.8, viaggio * (0.3 + 0.7 * vV)); misLinea(g, s2, hsl(278, 100, 82), w * 0.8, viaggio * (0.3 + 0.7 * vV));
         for (let j = 0; j < 5; j++) {
@@ -631,7 +635,11 @@
           cerchio(p, cx, cy, rr); if (z < 0.6) cerchio(p, cx, cy, rr * 1.04);
           if (j % 2) { poligono(p, cx, cy, rr, 3, -Math.PI / 2 + z * 1.6); poligono(p, cx, cy, rr, 3, Math.PI / 2 + z * 1.6); }
           else for (let i = 0; i < 36; i++) { const a = i * TAU / 36 + z, cc = Math.cos(a), sn = Math.sin(a); p.moveTo(cx + cc * rr * 0.93, cy + sn * rr * 0.93); p.lineTo(cx + cc * rr, cy + sn * rr); }
-          (z < 0.42 ? misFilo : misLinea)(g, p, hsl([FRE, CAL, 285][j % 3], 100, 66), w * (0.7 + 1.5 * z), viaggio * Math.pow(Math.sin(Math.PI * Math.min(1, z * 1.12)), 0.8) * Math.min(1, vV * 1.6) * (0.55 + s.medi * 0.6));
+          // vicino l'anello perde l'alone: sfumato tra z 0,36 e 0,48 (prima spariva di colpo a 0,42)
+          const fA = viaggio * Math.pow(Math.sin(Math.PI * Math.min(1, z * 1.12)), 0.8) * Math.min(1, vV * 1.6) * (0.55 + s.medi * 0.6), kA = 1 - liscio((z - 0.36) / 0.12);
+          const colA = hsl([FRE, CAL, 285][j % 3], 100, 66), wA = w * (0.7 + 1.5 * z);
+          if (kA > 0.01) misLinea(g, p, colA, wA * 3.2, Math.min(1, 0.26 * fA) * kA);
+          misLinea(g, p, colA, wA, Math.min(1, fA) * lerp(1, 0.9, kA));
         }
         cerchiRespiro(O[0], O[1], R * 1.35, R * 0.24, quiete * 0.8, 215);
       }
@@ -735,13 +743,17 @@
       // ---- atto VI: la sfera (meridiani e paralleli) e gli archi che uniscono i vertici ----
       const wSf = T(70.5, 74.5) * (1 - 0.55 * viaggio);
       if (wSf > 0.01) {
-        const sf = new Path2D(), cr = new Path2D(), griglia = 1 - viaggio;   // in viaggio della sfera resta il guscio
+        const sf = new Path2D(), eq = new Path2D(), cr = new Path2D(), griglia = 1 - viaggio;   // in viaggio della sfera resta il guscio (l'equatore)
         if (griglia > 0.02) for (let i = 0; i < 12; i++) {
           const a = ts * 0.1 + i * TAU / 12, ca = Math.cos(a), sa = Math.sin(a), fin = Math.round(24 * T(70.5 + i * 0.12, 73.5 + i * 0.12));
           for (let q = 0; q <= fin; q++) { const th = Math.PI * q / 24, e = P([Math.sin(th) * ca, Math.cos(th), Math.sin(th) * sa]); q ? sf.lineTo(e[0], e[1]) : sf.moveTo(e[0], e[1]); }
         }
-        for (const la of griglia > 0.02 ? [-1, -0.5, 0, 0.5, 1] : [0]) mkbArco(sf, c, Math.sin(la * 1.05), Math.cos(la * 1.05), 0, TAU * T(72, 75), 48);
-        misLinea(g, sf, hsl(222, 95, 70), w * 0.6, wSf * Math.max(griglia, 0.5) * (0.55 + s.alti * 0.4));
+        if (griglia > 0.02) for (const la of [-1, -0.5, 0.5, 1]) mkbArco(sf, c, Math.sin(la * 1.05), Math.cos(la * 1.05), 0, TAU * T(72, 75), 48);
+        mkbArco(eq, c, 0, 1, 0, TAU * T(72, 75), 48);
+        // la griglia si spegne con il viaggio (prima restava a metà e poi spariva di colpo); l'equatore resta
+        const fSf = wSf * (0.55 + s.alti * 0.4);
+        if (griglia > 0.02) misLinea(g, sf, hsl(222, 95, 70), w * 0.6, fSf * griglia);
+        misLinea(g, eq, hsl(222, 95, 70), w * 0.6, fSf * Math.max(griglia, 0.5));
         cerchio(cr, O[0], O[1], R * c.d / Math.sqrt(c.d * c.d - 1));
         misFilo(g, cr, hsl(210, 100, 72), w * 0.9, wSf * (0.6 + s.bassi * 0.4));
         const wAr = T(79, 82) * (1 - viaggio);

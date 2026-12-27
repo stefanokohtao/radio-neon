@@ -501,13 +501,14 @@
         };
         // i giri vanno sulle tele uno per fotogramma, prima che la luce li raggiunga (tutti insieme solo se si arriva qui con un salto)
         const tele = [0, 1].map(par => ciTela(st, 'cup' + par, L + '|' + A, latoK, latoK, 2048, null)), dK = tele[0]._d;
-        if (!dK.pt) { dK.pt = []; dK.fatti = 0; }
+        if (!dK.pt) { dK.pt = []; dK.fatti = 0; dK.luci = []; }
         for (const fino = Math.max(clamp(Math.ceil((ts - 70.3) / 0.3) + 1, 1, NT), Math.min(NT, dK.fatti + 1)); dK.fatti < fino; dK.fatti++) {
           const i = dK.fatti, K = giroK(i), x = tele[i % 2].getContext('2d'), hh = hK(i);
           x.fillStyle = hsl(hh + 15, 100, 60, 0.06 + 0.07 * i / NT); x.fill(K.vetri);
           if (i < 6) ciFilo(x, K.p, hsl(hh, 95, 56), w * 0.9, 0.82); else neon(x, K.p, hsl(hh, 95, 60), w * 0.8, i > 8 ? 0.7 : 0.82, false);
           ciFilo(x, K.vetri, hsl(hh + 15, 100, 66), w * 0.5, 0.58);
           for (const z of K.pt) dK.pt.push([z[0], z[1], z[2], z[3], i % 2]);
+          dK.luci[i] = K.luci;   // tenuto per le onde di luce: così non si ricostruisce il giro a ogni fotogramma
         }
         g.save(); g.translate(cx, cy - (1 - sale) * A * 1.12); g.scale(1 + 0.25 * rosa, 1 + 0.25 * rosa);
         // la luce sale dal bordo verso l'oculo e accende i giri che tocca (tre fronti, uno dietro l'altro)
@@ -532,7 +533,7 @@
           for (let i = Math.max(0, Math.floor(pos)); i <= Math.min(NT - 1, Math.floor(pos) + 1); i++) {
             const pes = 1 - Math.abs(i - pos);
             if (pes <= 0.02 || forza <= 0.01) continue;
-            g.save(); g.rotate(giri[i % 2]); g.fillStyle = hsl(hK(i) + 15, 100, 62, Math.min(1, forza * pes)); g.fill(giroK(i).luci); g.restore();
+            g.save(); g.rotate(giri[i % 2]); g.fillStyle = hsl(hK(i) + 15, 100, 62, Math.min(1, forza * pes)); g.fill(dK.luci[i] || (dK.luci[i] = giroK(i).luci)); g.restore();
           }
         };
         const wOn = wK * T(74.5, 76.5);
@@ -885,21 +886,21 @@
           ciFilo(x, an, hsl(42, 100, 58), w * 0.7, 0.8); ciFilo(x, fa, hsl(45, 60, 55), w * 0.6, 0.25);
         }), cx, cy, wZ * lum, ru);
         else { ciFilo(g, anello, hsl(42, 100, 58), w * 0.7, wZ * lum * 0.8); ciFilo(g, fant, hsl(45, 60, 55), w * 0.6, wZ * lum * 0.25); }
-        if (pronti) {   // i dodici glifi su due tele, d'oro e coi colori degli elementi: se ne stampano gli spicchi che servono
-          const tGl = [0, 1].map(colore => ciTela(st, 'glifi' + colore, u + '|' + w, 2 * R, 2 * R, 2048, x => {
-            for (let el = 0; el < 4; el++) {
-              const p = new Path2D();
-              for (let i = el; i < 12; i += 4) ciGlifo(p, CI_SEGNI[i], Math.cos(a0S(i)) * 0.825 * R, Math.sin(a0S(i)) * 0.825 * R, 0.07 * R);
-              neon(x, p, hsl(colore ? CI_ELEMENTI[el][0] : 45, 100, 66), w * 1.1, 1.2);
+        if (pronti) {   // ogni glifo su due tele piccole, d'oro e col colore del suo elemento: si stampano al loro posto, girati con la ruota
+          // (prima: due tele grandi quanto la ruota, stampate 8 volte a fotogramma dentro 4 ritagli a spicchi; il risultato è lo stesso)
+          const sg = 0.07 * R, lg = 2.6 * sg + w * 9;
+          for (let i = 0; i < 12; i++) {
+            const el = i % 4, f = wZ * lum * (0.8 + 0.4 * eE[el] * (0.5 + s.v[el * 9 + 2]) + 0.3 * s.colpo) / 1.2, a = a0S(i) + ru;
+            for (let colore = 0; colore < 2; colore++) {
+              const fc = f * (colore ? eE[el] : 1 - eE[el]);
+              if (fc <= 0.004) continue;
+              ciStampa(g, ciTela(st, 'glifo' + colore + '-' + i, u + '|' + w, lg, lg, 512, x => {
+                const p = new Path2D();
+                ciGlifo(p, CI_SEGNI[i], 0, 0, sg);
+                neon(x, p, hsl(colore ? CI_ELEMENTI[el][0] : 45, 100, 66), w * 1.1, 1.2);
+              }), cx + Math.cos(a) * 0.825 * R, cy + Math.sin(a) * 0.825 * R, fc, ru);
             }
-          }));
-          g.save(); g.translate(cx, cy); g.rotate(ru);
-          for (let el = 0; el < 4; el++) {
-            const cl = new Path2D(), f = wZ * lum * (0.8 + 0.4 * eE[el] * (0.5 + s.v[el * 9 + 2]) + 0.3 * s.colpo) / 1.2;
-            for (let i = el; i < 12; i += 4) { const a0 = a0S(i) - TAU / 24; cl.moveTo(0, 0); cl.arc(0, 0, R, a0, a0 + TAU / 12); cl.closePath(); }
-            g.save(); g.clip(cl); ciStampa(g, tGl[0], 0, 0, f * (1 - eE[el])); ciStampa(g, tGl[1], 0, 0, f * eE[el]); g.restore();
           }
-          g.restore();
         } else gl.forEach((p, el) => neon(g, p, hsl(lerp(45, CI_ELEMENTI[el][0], eE[el]), 100, 66), w * 1.1, wZ * lum * (0.8 + 0.4 * eE[el] * (0.5 + s.v[el * 9 + 2]) + 0.3 * s.colpo)));
         ciFilo(g, cost, hsl(225, 70, 70), w * 0.5, wCo * 0.3);
         ciFilo(g, costAcc, hsl(50, 100, 72), w * 0.6, wCo * 0.9);

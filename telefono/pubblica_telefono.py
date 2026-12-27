@@ -78,9 +78,14 @@ def carica(indirizzo, versione):
     if r.returncode != 0:
         print(r.stdout[-2000:], r.stderr[-2000:])
         sys.exit('caricamento non riuscito')
+    import time
     import urllib.request
-    with urllib.request.urlopen(indirizzo + 'contenuti/manifesto.json', timeout=30) as risp:
-        online = json.loads(risp.read())
+    for prova in range(12):   # il sito ci mette qualche secondo a mostrare la versione nuova
+        with urllib.request.urlopen(indirizzo + 'contenuti/manifesto.json?p=%d' % prova, timeout=30) as risp:
+            online = json.loads(risp.read())
+        if online.get('versione') == versione:
+            break
+        time.sleep(5)
     if online.get('versione') != versione:
         sys.exit('online c\'è ancora la versione %s' % online.get('versione'))
 

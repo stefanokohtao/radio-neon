@@ -208,17 +208,31 @@ function mitiTempo(tappe, ts) {
     for (let k = 0; k < 6; k++) { p.moveTo(tx + 0.38 + k * 0.09, ty + 0.175 + k * 0.004); p.lineTo(tx + 0.4 + k * 0.09, ty + 0.25); }
     return p;
   })();
+  // le forme ferme del fondale (scogli, sabbia, le sue onde): dipendono solo dalla grandezza della tela, si preparano una volta
+  let FONDO_FISSO = null;
+  function fondoFisso(L, A, U, yF, suolo) {
+    const chiave = L + 'x' + A;
+    if (FONDO_FISSO && FONDO_FISSO.chiave === chiave) return FONDO_FISSO;
+    const scogli = [];
+    for (const [fondo, alt, seme, forza] of [['#020c13', 0.52, 31, 0.22], ['#02080d', 0.3, 7, 0.34]]) {
+      const sc = new Path2D(); sc.moveTo(-U * 0.1, yF + U * 0.1);
+      for (let i = 0; i <= 56; i++) { const x = -U * 0.1 + i * (L + U * 0.2) / 56, q = x / U; sc.lineTo(x, yF - U * (0.03 + alt * rumore(q * 2.3 + seme, 3) * rumore(q * 0.7 + seme, 9) + 0.05 * rumore(q * 9, seme))); }
+      sc.lineTo(L + U * 0.1, yF + U * 0.1); sc.closePath();
+      scogli.push([fondo, sc, forza]);
+    }
+    const sab = new Path2D(), orlo = new Path2D(), onde = new Path2D();
+    for (let i = 0; i <= 40; i++) { const x = -U * 0.1 + i * (L + U * 0.2) / 40, y = suolo(x); if (i) { sab.lineTo(x, y); orlo.lineTo(x, y); } else { sab.moveTo(x, y); orlo.moveTo(x, y); } }
+    sab.lineTo(L + U * 0.1, yF + A); sab.lineTo(-U * 0.1, yF + A); sab.closePath();
+    for (let r = 1; r <= 3; r++) for (let i = 0; i <= 40; i++) { const x = -U * 0.1 + i * (L + U * 0.2) / 40, y = suolo(x + r * U * 0.3) + r * U * 0.03 * (1 + r * 0.25); i ? onde.lineTo(x, y) : onde.moveTo(x, y); }
+    return (FONDO_FISSO = { chiave, scogli, sab, orlo, onde });
+  }
   // il fondale: dietro (scogli, le ossa del leviatano, relitti, ancora, i pesci nastro) e davanti (sabbia, gorgonie, la nuvola di sabbia della nave che si posa)
   function fondale(g, L, A, U, yF, ts, s, w, acc, davanti, nx, posa) {
     const suolo = x => yF + U * (0.014 * Math.sin(x / U * 3.1 + 1) + 0.008 * Math.sin(x / U * 8.3));
     const verde = hsl(158, 90, 58), f = 0.32 + 0.5 * acc + s.bassi * 0.25;
     if (!davanti) {
-      for (const [fondo, alt, seme, forza] of [['#020c13', 0.52, 31, 0.22], ['#02080d', 0.3, 7, 0.34]]) {   // due file di scogli, la più lontana più alta e più chiara
-        const sc = new Path2D(); sc.moveTo(-U * 0.1, yF + U * 0.1);
-        for (let i = 0; i <= 56; i++) { const x = -U * 0.1 + i * (L + U * 0.2) / 56, q = x / U; sc.lineTo(x, yF - U * (0.03 + alt * rumore(q * 2.3 + seme, 3) * rumore(q * 0.7 + seme, 9) + 0.05 * rumore(q * 9, seme))); }
-        sc.lineTo(L + U * 0.1, yF + U * 0.1); sc.closePath();
-        g.fillStyle = fondo; g.fill(sc); mitiTratto(g, sc, hsl(195, 70, 42), w * 0.7, forza);
-      }
+      const fs = fondoFisso(L, A, U, yF, suolo);
+      for (const [fondo, sc, forza] of fs.scogli) { g.fillStyle = fondo; g.fill(sc); mitiTratto(g, sc, hsl(195, 70, 42), w * 0.7, forza); }   // due file di scogli, la più lontana più alta e più chiara
       g.globalCompositeOperation = 'lighter';
       luce(g, L * 0.2, yF - U * 0.15, U * 0.5, 160, 0.1 + 0.14 * acc); luce(g, L * 0.86, yF - U * 0.12, U * 0.4, 160, 0.08 + 0.12 * acc);
       g.globalCompositeOperation = 'source-over';
@@ -255,11 +269,8 @@ function mitiTempo(tappe, ts) {
       return;
     }
     // davanti: la sabbia con le sue onde, le gorgonie che ondeggiano con le punte accese
-    const sab = new Path2D(), orlo = new Path2D(), onde = new Path2D();
-    for (let i = 0; i <= 40; i++) { const x = -U * 0.1 + i * (L + U * 0.2) / 40, y = suolo(x); if (i) { sab.lineTo(x, y); orlo.lineTo(x, y); } else { sab.moveTo(x, y); orlo.moveTo(x, y); } }
-    sab.lineTo(L + U * 0.1, yF + A); sab.lineTo(-U * 0.1, yF + A); sab.closePath();
+    const { sab, orlo, onde } = fondoFisso(L, A, U, yF, suolo);
     g.fillStyle = '#03090d'; g.fill(sab);
-    for (let r = 1; r <= 3; r++) for (let i = 0; i <= 40; i++) { const x = -U * 0.1 + i * (L + U * 0.2) / 40, y = suolo(x + r * U * 0.3) + r * U * 0.03 * (1 + r * 0.25); i ? onde.lineTo(x, y) : onde.moveTo(x, y); }
     mitiTratto(g, onde, hsl(185, 70, 45), w * 0.6, 0.22);
     mitiTratto(g, orlo, hsl(180, 90, 55), w, 0.45 + s.bassi * 0.3);
     const rami = [new Path2D(), new Path2D()], punte = [];
@@ -643,6 +654,19 @@ function mitiTempo(tappe, ts) {
   const ELEMENTI = [[16, 1, -1, 1, false], [202, -1, 1, -1, false], [54, -1, -1, 1, true], [128, 1, 1, -1, true]];   // fuoco, acqua, aria, terra
   const FALCE = (() => { const p = new Path2D(); p.moveTo(Math.cos(0.35 * Math.PI), Math.sin(0.35 * Math.PI)); p.arc(0, 0, 1, 0.35 * Math.PI, 1.65 * Math.PI); p.arc(0.42, 0, 0.8, -1.48, 1.48, true); p.closePath(); return p; })();
   const EPTAGRAMMA = [0, 3, 6, 2, 5, 1, 4, 0];   // la stella dei sette pianeti {7/3}
+  // la testa del serpente (unità = grandezza della testa): bordo, bordo chiuso da riempire, dettagli
+  const TESTA_O = (() => {
+    const bordo = new Path2D();
+    bordo.moveTo(-0.7, -0.4); bordo.bezierCurveTo(-0.15, -0.78, 0.85, -0.62, 1.38, -0.2);
+    bordo.quadraticCurveTo(1.0, -0.12, 0.42, -0.03); bordo.quadraticCurveTo(0.95, 0.1, 1.3, 0.24);
+    bordo.bezierCurveTo(0.85, 0.62, -0.15, 0.68, -0.7, 0.4);
+    const pieno = new Path2D(bordo); pieno.closePath();
+    const dett = new Path2D();
+    dett.moveTo(-0.25, -0.5); dett.quadraticCurveTo(0.35, -0.62, 0.75, -0.4);   // arcata sopra l'occhio
+    dett.moveTo(1.12, -0.28); dett.lineTo(1.02, -0.06);                         // zanna
+    cerchio(dett, 1.15, -0.34, 0.035);                                          // narice
+    return [bordo, pieno, dett];
+  })();
 
   scena({
     id: 'ouroboros', nome: 'Ouroboros', tema: 'Miti e creature',
@@ -957,16 +981,8 @@ function mitiTempo(tappe, ts) {
         // la testa: muso lungo, bocca aperta sulla coda
         const hx = Math.cos(aH) * rv(0), hy = Math.sin(aH) * rv(0), dir = Math.atan2(-Math.cos(aH), Math.sin(aH)), Hs = Wt * 1.8;
         g.save(); g.translate(hx, hy); g.rotate(dir); g.scale(Hs, Hs);
-        const bordo = new Path2D();
-        bordo.moveTo(-0.7, -0.4); bordo.bezierCurveTo(-0.15, -0.78, 0.85, -0.62, 1.38, -0.2);
-        bordo.quadraticCurveTo(1.0, -0.12, 0.42, -0.03); bordo.quadraticCurveTo(0.95, 0.1, 1.3, 0.24);
-        bordo.bezierCurveTo(0.85, 0.62, -0.15, 0.68, -0.7, 0.4);
-        const pieno = new Path2D(bordo); pieno.closePath();
+        const [bordo, pieno, dett] = TESTA_O;   // (preparati una volta sola: non cambiano mai)
         g.globalAlpha = vis; g.fillStyle = hsl(hC + 20, sC * 0.8, Math.max(5, lB * 0.8)); g.fill(pieno); g.globalAlpha = 1;
-        const dett = new Path2D();
-        dett.moveTo(-0.25, -0.5); dett.quadraticCurveTo(0.35, -0.62, 0.75, -0.4);   // arcata sopra l'occhio
-        dett.moveTo(1.12, -0.28); dett.lineTo(1.02, -0.06);                         // zanna
-        cerchio(dett, 1.15, -0.34, 0.035);                                          // narice
         neon(g, bordo, hsl(hC + 30, 100, Math.min(80, lE + 4)), w / Hs * 1.3, vis);
         neon(g, dett, hsl(hC + 50, 100, 72), w / Hs * 0.8, vis * 0.8, false);
         g.globalAlpha = vis;
@@ -1003,13 +1019,15 @@ function mitiTempo(tappe, ts) {
 
 // ---------- Occhio di Horus: la notte sul Nilo, la barca del sole, la Duat e il serpente Apophis, l'alba, i loti, l'occhio, Orione ----------
 {
-  const GLIFI = [
-    p => { p.moveTo(0, -0.2); p.ellipse(0, -0.55, 0.25, 0.35, 0, Math.PI / 2, Math.PI / 2 + TAU); p.moveTo(0, -0.2); p.lineTo(0, 0.95); p.moveTo(-0.5, -0.1); p.lineTo(0.5, -0.1); },   // ankh
-    p => { p.moveTo(0, 0.95); p.quadraticCurveTo(-0.45, 0, 0.1, -0.95); p.quadraticCurveTo(0.35, 0, 0, 0.95); p.moveTo(0, 0.95); p.lineTo(0.05, -0.7); },                       // piuma
-    p => { p.moveTo(-0.8, 0); for (let i = 1; i <= 8; i++) p.lineTo(-0.8 + i * 0.2, i % 2 ? -0.25 : 0.05); },                                                                      // acqua
-    p => { p.moveTo(-0.3, -0.95); p.lineTo(-0.3, 0.95); p.lineTo(0.3, 0.95); p.lineTo(0.3, -0.95); for (let i = 0; i < 4; i++) { p.moveTo(-0.6, -0.8 + i * 0.18); p.lineTo(0.6, -0.8 + i * 0.18); } },   // djed
-    p => { cerchio(p, 0, -0.45, 0.4); p.moveTo(-0.5, 0.95); p.lineTo(-0.5, 0.15); p.quadraticCurveTo(0, -0.1, 0.5, 0.15); p.lineTo(0.5, 0.95); },                                     // sole sull'orizzonte
-  ].map(f => { const p = new Path2D(); f(p); return p; });
+  // i geroglifici, disegnati direttamente nel punto (x, y) con grandezza k: niente Path2D.addPath con DOMMatrix, lentissimo su WebKit
+  const GLIFI_F = [
+    (p, x, y, k) => { p.moveTo(x, y - 0.2 * k); p.ellipse(x, y - 0.55 * k, 0.25 * k, 0.35 * k, 0, Math.PI / 2, Math.PI / 2 + TAU); p.moveTo(x, y - 0.2 * k); p.lineTo(x, y + 0.95 * k); p.moveTo(x - 0.5 * k, y - 0.1 * k); p.lineTo(x + 0.5 * k, y - 0.1 * k); },   // ankh
+    (p, x, y, k) => { p.moveTo(x, y + 0.95 * k); p.quadraticCurveTo(x - 0.45 * k, y, x + 0.1 * k, y - 0.95 * k); p.quadraticCurveTo(x + 0.35 * k, y, x, y + 0.95 * k); p.moveTo(x, y + 0.95 * k); p.lineTo(x + 0.05 * k, y - 0.7 * k); },   // piuma
+    (p, x, y, k) => { p.moveTo(x - 0.8 * k, y); for (let i = 1; i <= 8; i++) p.lineTo(x + (-0.8 + i * 0.2) * k, y + (i % 2 ? -0.25 : 0.05) * k); },   // acqua
+    (p, x, y, k) => { p.moveTo(x - 0.3 * k, y - 0.95 * k); p.lineTo(x - 0.3 * k, y + 0.95 * k); p.lineTo(x + 0.3 * k, y + 0.95 * k); p.lineTo(x + 0.3 * k, y - 0.95 * k); for (let i = 0; i < 4; i++) { p.moveTo(x - 0.6 * k, y + (-0.8 + i * 0.18) * k); p.lineTo(x + 0.6 * k, y + (-0.8 + i * 0.18) * k); } },   // djed
+    (p, x, y, k) => { cerchio(p, x, y - 0.45 * k, 0.4 * k); p.moveTo(x - 0.5 * k, y + 0.95 * k); p.lineTo(x - 0.5 * k, y + 0.15 * k); p.quadraticCurveTo(x, y - 0.1 * k, x + 0.5 * k, y + 0.15 * k); p.lineTo(x + 0.5 * k, y + 0.95 * k); },   // sole sull'orizzonte
+  ];
+  const GLIFI = GLIFI_F.map(f => { const p = new Path2D(); f(p, 0, 0, 1); return p; });   // (servono alla porta della Duat, preparata una volta sola)
   // i segni dell'occhio (senza la mandorla): coda, goccia e spirale
   function segniHorus(p, k) {
     p.moveTo(0.8 * k, -0.1 * k); p.lineTo(1.35 * k, -0.1 * k);
@@ -1406,16 +1424,20 @@ function mitiTempo(tappe, ts) {
       // le piramidi: due facce, illuminate dall'alba; sul battito un raggio dalla punta
       const apici = [], raggio = T(54.5, 57) * (1 - T(59, 61));
       const fL = mitiCol(mitiMix(FACCIA_L, f)), fR = mitiCol(mitiMix(FACCIA_R, f));
-      for (const [px, b, h] of PIR) {
+      // le due piramidi di dietro sono lontane tra loro (non si toccano): facce di tutte e due, poi un solo neon; la grande sta davanti
+      const pirCol = hsl(40, 100, 58), pirForza = 0.35 + s.bassi * 0.5 + alba * 0.4;
+      let fl = new Path2D(), fr = new Path2D(), bo = new Path2D();
+      PIR.forEach(([px, b, h], i) => {
         const x = px * L + offX * 0.3, bb = b * L, ay = oriz - h * AP, sp = x + bb * 0.22;
-        const fl = new Path2D(), fr = new Path2D(), bo = new Path2D();
         fl.moveTo(x - bb, oriz); fl.lineTo(x, ay); fl.lineTo(sp, oriz); fl.closePath();
         fr.moveTo(sp, oriz); fr.lineTo(x, ay); fr.lineTo(x + bb, oriz); fr.closePath();
         bo.moveTo(x - bb, oriz); bo.lineTo(x, ay); bo.lineTo(x + bb, oriz); bo.moveTo(x, ay); bo.lineTo(sp, oriz);
-        g.fillStyle = fL; g.fill(fl); g.fillStyle = fR; g.fill(fr);
-        neon(g, bo, hsl(40, 100, 58), w, 0.35 + s.bassi * 0.5 + alba * 0.4);
         apici.push([x, ay]);
-      }
+        if (i === 0) return;
+        g.fillStyle = fL; g.fill(fl); g.fillStyle = fR; g.fill(fr);
+        neon(g, bo, pirCol, w, pirForza);
+        fl = new Path2D(); fr = new Path2D(); bo = new Path2D();
+      });
       g.globalCompositeOperation = 'lighter';   // sul battito le punte scintillano
       for (const [x, y] of apici) luce(g, x, y, U * 0.03 * (0.5 + s.colpo), 42, s.colpo * 0.7);
       g.globalCompositeOperation = 'source-over';
@@ -1573,7 +1595,7 @@ function mitiTempo(tappe, ts) {
         const gp = new Path2D(), k = U * 0.028;
         for (let i = 0; i < 26; i++) {
           const x = (i % 2 ? 0.03 + hash(i) * 0.15 : 0.82 + hash(i) * 0.15) * L, c = hash(i + 50) + ts * (0.02 + hash(i + 80) * 0.03);
-          gp.addPath(GLIFI[(i + Math.floor(c / 1.1)) % GLIFI.length], new DOMMatrix([k, 0, 0, k, x, (c % 1.1 - 0.05) * A]));
+          GLIFI_F[(i + Math.floor(c / 1.1)) % GLIFI_F.length](gp, x, (c % 1.1 - 0.05) * A, k);
         }
         neon(g, gp, hsl(45, 100, 60), w, pioggiaV * (0.35 + s.alti * 0.5), false);
       }

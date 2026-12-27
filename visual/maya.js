@@ -37,6 +37,50 @@ function tempioTikal(g, x, y, sc, w, a, s) {
   neon(g, porta, hsl(30, 100, 60), w * 0.7, a * 0.6, false);
   g.globalCompositeOperation = 'lighter'; luce(g, x, y - 0.37 * sc, 0.06 * sc, 30, a * (0.4 + s.colpo * 0.4)); g.globalCompositeOperation = 'source-over';
 }
+// Le fronde in primo piano, ai lati: stesse fronde di M.selva (seme 7), ma la luce delle barbe è disegnata in 'source-over'
+// invece che in 'lighter'. Misurato il 19/12/2026: su WebKit le righe larghe in 'lighter' di queste fronde costano metà dei
+// fotogrammi dell'atto. Le barbe stanno sopra la loro fascia quasi nera, quindi con alfa scelte perché le somme siano le
+// stesse di neon() (0.09, 0.31, 1.16 × forza) il risultato a occhio è identico.
+const FRONDE_TIKAL = (() => {
+  const r = caso(7);
+  for (let i = 0; i < 18 * 4; i++) r();   // gli alberi di selvaDati(7) usano i primi 72 numeri
+  return Array.from({ length: 8 }, (_, i) => ({ lato: i % 2 ? 1 : -1, a: r(), l: 0.42 + r() * 0.3, s: r(), y: r() }));
+})();
+function neonSopra(g, p, col, w, f) {   // come neon(…, false), su un fondo scuro, senza 'lighter'
+  if (f <= 0.01) return;
+  const a1 = Math.min(0.99, 0.09 * f), t2 = Math.min(0.99, 0.31 * f), t3 = Math.min(0.995, 1.16 * f);
+  g.globalCompositeOperation = 'source-over'; g.strokeStyle = col;
+  g.globalAlpha = a1; g.lineWidth = w * 7; g.stroke(p);
+  g.globalAlpha = 1 - (1 - t2) / (1 - a1); g.lineWidth = w * 3; g.stroke(p);
+  g.globalAlpha = 1 - (1 - t3) / (1 - t2); g.lineWidth = w; g.stroke(p);
+  g.globalAlpha = 1;
+}
+function frondeTikal(g, L, A, U, s, t, w0, cx, cy) {
+  g.setTransform(U, 0, 0, U, L / 2, A / 2);
+  const mezzo = L / U / 2;
+  for (const fr of FRONDE_TIKAL) {
+    const ax = fr.lato * (mezzo + 0.04 - fr.a * 0.08) - cx * 0.25, ay = 0.52 - fr.y * 0.28 - cy * 0.3;
+    const ang = (fr.lato > 0 ? Math.PI + 0.55 + fr.s * 0.6 : -0.55 - fr.s * 0.6) + (0.04 * Math.sin(t * 0.7 + fr.s * 6) + s.bassi * 0.03) * fr.lato;
+    const p = new Path2D(), piena = new Path2D();
+    let x = ax, y = ay, a2 = ang;
+    p.moveTo(x, y);
+    const n = 22, dl = fr.l / n, piega = 0.035 * -fr.lato;
+    for (let i = 1; i <= n; i++) {
+      a2 += piega; x += Math.cos(a2) * dl; y += Math.sin(a2) * dl; p.lineTo(x, y);
+      const u = i / n, lb = 0.11 * Math.sin(Math.PI * Math.min(1, u * 1.05));
+      for (const sg of [-1, 1]) {
+        const b = a2 + sg * 1.05 + 0.25 * fr.lato * -1, ex = x + Math.cos(b) * lb, ey = y + Math.sin(b) * lb + lb * 0.35;
+        piena.moveTo(x, y); piena.quadraticCurveTo(x + Math.cos(b) * lb * 0.5, y + Math.sin(b) * lb * 0.5 - 0.01, ex, ey);
+      }
+      p.moveTo(x, y);
+    }
+    g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = 'rgba(1,6,5,.95)'; g.lineWidth = w0 / U * 5; g.stroke(piena);
+    neonSopra(g, piena, hsl(135 + fr.s * 30, 100, 45), w0 / U * 0.8, 0.45 + s.medi * 0.4);
+    neon(g, p, hsl(150, 100, 55), w0 / U, 0.5, false);
+  }
+  g.globalCompositeOperation = 'source-over';
+}
 function tikal(g, L, A, U, s, ts, w0) {
   const [cx, cy, z] = curva([[0, 0, 0.1, 1], [13, 0.05, -0.08, 1.12]], ts);
   M.cielo(g, L, A, [235, 60, 4, 255, 55, 10, 210, 50, 18], A);
@@ -46,8 +90,9 @@ function tikal(g, L, A, U, s, ts, w0) {
     g.globalCompositeOperation = 'lighter'; luce(g, lx, ly, 0.35, 200, 0.35); g.globalCompositeOperation = 'source-over';
     g.fillStyle = 'hsl(200,40%,88%)'; g.beginPath(); g.arc(lx, ly, 0.06, 0, TAU); g.fill();
     g.fillStyle = 'hsla(215,40%,60%,.35)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(lx + (hash(i) - 0.5) * 0.07, ly + (hash(i + 4) - 0.5) * 0.07, 0.006 + 0.012 * hash(i + 9), 0, TAU); g.fill(); } }
-  M.selva(g, L, A, U, s, s.t, w0, { cx, cy, z, seme: 7, nebbia: 0.45, lucciole: 1, fronde: 1, soglia: 0.5, radura: 0.22,
+  M.selva(g, L, A, U, s, s.t, w0, { cx, cy, z, seme: 7, nebbia: 0.45, lucciole: 1, fronde: 0, soglia: 0.5, radura: 0.22,
     sfondo: (g, kS, strato) => { let k = strato(0.4); tempioTikal(g, 0.62, 0.2, 0.8, w0 / k, 0.55, s); k = strato(0.5); tempioTikal(g, -0.05, 0.3, 1.08, w0 / k, 0.95, s); } });
+  frondeTikal(g, L, A, U, s, s.t, w0, cx, cy);   // le fronde (vedi sopra): in M.selva sono spente
 }
 
 // ---------------- II · il mare del principio (13-27) ----------------
@@ -348,7 +393,7 @@ function castillo(g, s, w, luci, testa, a) {
   neon(g, T, hsl(lerp(175, 46, testa), 100, 60), w, a * (0.5 + testa * (0.8 + s.colpo * 0.6)), testa > 0.5);
   if (testa > 0.01) { g.globalCompositeOperation = 'lighter'; luce(g, tx - 0.04, ty, 0.12, 45, testa * a * (0.5 + s.bassi * 0.4)); g.globalCompositeOperation = 'source-over'; }
 }
-const CIELO_K = [[71, 250, 60, 6, 320, 55, 22, 25, 100, 48], [84, 255, 60, 5, 315, 55, 18, 18, 95, 42], [89, 250, 60, 3, 270, 55, 7, 285, 50, 14],
+const CIELO_K = [[71, 250, 60, 6, 320, 55, 22, 25, 100, 48], [84, 255, 60, 5, 315, 55, 18, 18, 95, 42], [89, 250, 60, 3, 270, 55, 7, -75, 50, 14],
   [95, 240, 60, 6, 290, 55, 18, 25, 90, 38], [100, 220, 60, 16, 310, 55, 34, 40, 100, 58]];
 function kukulcan(g, L, A, U, s, ts, w0) {
   const z = lerp(1.2, 1, morbido(ts, 71, 75)) * lerp(1, 0.9, morbido(ts, 86, 92)), cy = lerp(0.05, -0.02, morbido(ts, 86, 92)), k = U * z, oriz = A / 2 + (0.34 - cy) * k;

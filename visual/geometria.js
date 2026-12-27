@@ -217,7 +217,7 @@ scena({
       if (u < 1) { braccio.moveTo(x * r, y * r); braccio.lineTo(pu[0], pu[1]); punte.push(pu); }
     }
     neon(g, seme, hsl(h, 100, 62), w, (0.6 + s.bassi * 0.9) * wFiore * velA);
-    neon(g, braccio, hsl(h + 40, 60, 80), w * 0.5, 0.8, false);
+    if (punte.length) neon(g, braccio, hsl(h + 40, 60, 80), w * 0.5, 0.8, false);   // il braccio c'è solo mentre il compasso traccia
     // la vesica piscis: la lente tra i primi due cerchi, con i due triangoli che nascono da lei
     const wV = T(7.6, 9.2) * (1 - T(14, 17));
     if (wV > 0.01) {
@@ -282,9 +282,10 @@ scena({
     for (const [x, y] of punte) luce(g, x, y, U * 0.028 * (1 + s.alti), h + 40, 1);
     // onde esagonali a ogni battito
     if (s.battito && ts > 18 && ts < 49) st.onde.push({ r: r * 3.2, a: velA, h: h + 180, rot: s.fase });
+    const fuori = Math.hypot(L, A) / 2 + w * 4;   // un esagono più largo dello schermo (anche il suo alone) non si vede più
     for (let i = st.onde.length - 1; i >= 0; i--) {
       const o = st.onde[i]; o.r += dt * U * 0.45; o.a -= dt * 0.7;
-      if (o.a <= 0) { st.onde.splice(i, 1); continue; }
+      if (o.a <= 0 || o.r * GEO_Q3 > fuori) { st.onde.splice(i, 1); continue; }
       const p = new Path2D(); poligono(p, 0, 0, o.r, 6, o.rot); neon(g, p, hsl(o.h, 100, 60), w, o.a);
     }
     // il punto (bindu) e la luce del centro
@@ -578,12 +579,20 @@ function yantraSuono(g, s, st, Rp, w, q, forza, h, tv) {
   }
   const passo = 2 * Rp / YANTRA_N, bordo = new Path2D(), px = YANTRA_PX, py = YANTRA_PY;
   // dove la piastra si muove di più: un velo di colore appena accennato (ciano dove sale, magenta dove scende), che verso
-  // l'orlo si spegne. Le luci stanno fuori dal ritaglio tondo: ritagliate una per una costano al Mac moltissimo (provato il 16/12/2026)
+  // l'orlo si spegne. Le luci stanno fuori dal ritaglio tondo: ritagliate una per una costano al Mac moltissimo (provato il 16/12/2026).
+  // Sono centinaia di luci grandi e sfumate che si sovrappongono: si dipingono su una tela piccola (VN quadretti per 2·VE·Rp)
+  // e la tela si ristampa ingrandita una volta sola; il velo è morbido, l'ingrandimento non si vede (a tutto schermo costava
+  // alla scheda grafica come 7 riempimenti dello schermo intero)
+  const VN = 192, VE = 1.3, vs = VN / (2 * VE * Rp), vt = st.veloTela || (st.veloTela = document.createElement('canvas'));
+  if (vt.width !== VN) vt.width = vt.height = VN;
+  const vg = vt.getContext('2d');
+  vg.globalCompositeOperation = 'source-over'; vg.clearRect(0, 0, VN, VN); vg.globalCompositeOperation = 'lighter';
   for (let j = 1; j < n; j += 3) for (let i = 1; i < n; i += 3) {
     const f = v[j * n + i], m = Math.abs(f), orlo = Math.min(1, (1 - P.r[j * n + i]) * 4.5);
     if (f > 5 || m < 0.3 || orlo <= 0.02) continue;
-    luce(g, -Rp + i * passo, -Rp + j * passo, passo * 7, f > 0 ? h + 165 : h + 300, forza * 0.055 * Math.min(1.2, m) * orlo);
+    luce(vg, VN / 2 + (-Rp + i * passo) * vs, VN / 2 + (-Rp + j * passo) * vs, passo * 7 * vs, f > 0 ? h + 165 : h + 300, forza * 0.055 * Math.min(1.2, m) * orlo);
   }
+  g.drawImage(vt, -VE * Rp, -VE * Rp, 2 * VE * Rp, 2 * VE * Rp);
   g.save(); cerchio(bordo, 0, 0, Rp * 0.995); g.clip(bordo);
   // linee[0] è la sabbia (dove la piastra sta ferma); le altre sono le curve di livello di ciò che sale e di ciò che scende
   const linee = [new Path2D(), new Path2D(), new Path2D()], liv = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9], grani = [];
@@ -821,6 +830,13 @@ const GEO_IPER = (() => {
   return { v, e, v2, e2 };
 })();
 const PORTALE_VECCHI = [0, 12, 23, 35, 35, 46, 54.5, 54.5];   // vedi geoTempo: gli atti IV e VII sono nuovi
+// seni e coseni fissi del toro (atto IV) e i numeri a caso delle sue 140 scintille: calcolati una volta sola
+const PORTALE_TRIG = (() => {
+  const t = { sc: [] };
+  for (const n of [18, 24, 72]) { t['c' + n] = []; t['s' + n] = []; for (let j = 0; j <= n; j++) { t['c' + n].push(Math.cos(j * TAU / n)); t['s' + n].push(Math.sin(j * TAU / n)); } }
+  for (let i = 0; i < 140; i++) t.sc.push([hash(i * 1.7) * TAU, hash(i * 3.1) * TAU, 1 + hash(i * 5.3), hash(i) * 120, 0.35 + 0.5 * hash(i * 7.7)]);
+  return t;
+})();
 scena({
   id: 'portale', nome: 'Portale', tema: 'Geometria sacra',
   storia: [['La porta di pietra', 13], ['Il tunnel', 13], ['La corsa', 14], ['Il toro di luce', 15], ["L'occhio in fondo", 13], ['Il cielo aperto', 12],
@@ -850,7 +866,9 @@ scena({
     st.giro += dt * 0.25 * (0.5 + v0 * 0.4) * Math.cos(tc * 0.16);
     const giro = st.giro, curva = T(24, 27) * (1 - T(32, 35.5));
     // nella corsa il tunnel si piega: il centro di ogni anello dipende da quanto è lontano
+    const dritto = [cx, cy];   // fuori dalla corsa (curva 0) il centro è sempre lo stesso: niente conti per ogni stella e anello
     const centro = z => {
+      if (curva === 0) return dritto;
       const k = curva * U * 0.24 * Math.pow(z / 9, 1.3);
       return [cx + k * (Math.sin(tc * 0.45 + z * 0.32) - Math.sin(tc * 0.45)), cy + k * 0.6 * (Math.cos(tc * 0.37 + z * 0.28) - Math.cos(tc * 0.37))];
     };
@@ -871,13 +889,16 @@ scena({
     const wTun = T(6.5, 8.5) * (1 - 0.75 * T(36.5, 40.5)) * (1 - T(44, 46.5)) * (1 - 0.72 * wTo);
     if (wTun > 0.01) {
       g.save();
-      if (ts < 12.5) { const cl = new Path2D(); cl.rect(ox - sl, oy - 0.62 * D, 2 * sl, 1.24 * D); g.clip(cl); }
+      // dietro la porta si vede solo la fessura tra le lastre: le luci che cadono fuori non si disegnano (dentro un ritaglio costano molto)
+      const fx0 = ox - sl, fx1 = ox + sl, fy0 = oy - 0.62 * D, fy1 = oy + 0.62 * D, chiusa = ts < 12.5;
+      const vede = (x, y, r) => !chiusa || (x + r >= fx0 && x - r <= fx1 && y + r >= fy0 && y - r <= fy1);
+      if (chiusa) { const cl = new Path2D(); cl.rect(ox - sl, oy - 0.62 * D, 2 * sl, 1.24 * D); g.clip(cl); }
       g.globalCompositeOperation = 'lighter';
       // stelle che corrono incontro; nella corsa diventano strisce
       const scia = T(23, 26) * (1 - T(34, 37)) * (1 - wTo), strisce = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
       for (const p of st.stelle) {
         const [x0, y0] = centro(p.z), r = R / p.z * 1.6, a = p.a + giro * 0.5, x = x0 + Math.cos(a) * r, y = y0 + Math.sin(a) * r;
-        luce(g, x, y, U * 0.018 / p.z, p.h, clamp((9 - p.z) / 3, 0, 1) * 0.7 * wTun);
+        if (vede(x, y, U * 0.018 / p.z)) luce(g, x, y, U * 0.018 / p.z, p.h, clamp((9 - p.z) / 3, 0, 1) * 0.7 * wTun);
         if (scia > 0.01) {
           const z2 = p.z + 0.08 + v0 * 0.1, [x2, y2] = centro(z2), r2 = R / z2 * 1.6, q = strisce[Math.floor(p.h / 90) % 4];
           q.moveTo(x, y); q.lineTo(x2 + Math.cos(a) * r2, y2 + Math.sin(a) * r2);
@@ -920,7 +941,10 @@ scena({
         if (o.n === 4 || o.n === 5) cerchio(p, x0, y0, r * 1.08);
         neon(g, p, hsl(hh + s.v[i % 48] * 60, 100, 60), wl, lum * (0.6 + s.energia * 0.8));
         g.globalCompositeOperation = 'lighter';
-        for (let k = 0; k < o.n; k++) { const a = rot + k * TAU / o.n; luce(g, x0 + Math.cos(a) * r, y0 + Math.sin(a) * r, wl * 3.5, hh + 180, lum * 0.8); }
+        for (let k = 0; k < o.n; k++) {
+          const a = rot + k * TAU / o.n, x = x0 + Math.cos(a) * r, y = y0 + Math.sin(a) * r;
+          if (vede(x, y, wl * 3.5)) luce(g, x, y, wl * 3.5, hh + 180, lum * 0.8);
+        }
         g.globalCompositeOperation = 'source-over';
       }
       // la luce in fondo, e i lampi della corsa sui battiti
@@ -936,31 +960,38 @@ scena({
       const fine = NT(9.5, 12.5), Rm = U * lerp(0.02, 0.27, NT(0.3, 4)) * Math.exp(Math.pow(NT(11.8, 16), 2) * Math.log(16)) * (1 + s.bassi * 0.05);
       const rm = 0.42, incl = lerp(0.5 + 0.28 * Math.sin(eT * 0.5), Math.PI / 2, fine), rollio = 0.3 * Math.sin(eT * 0.37) * (1 - fine);
       const gira = eT * 0.22, scorre = tv * 0.55, ht = 200 + tv * 14;
-      // un punto del toro: fi attorno all'asse, te attorno al tubo (di raggio rt), poi inclinato e messo in prospettiva
-      const punto = (fi, te, rt) => {
-        const q = 1 + rt * Math.cos(te), [x, y, z] = geoRuota([q * Math.cos(fi), rt * Math.sin(te), q * Math.sin(fi)], 0, incl, rollio), k = 4.6 / (4.6 - z);
-        return [cx + x * Rm * k, cy + y * Rm * k, k];
+      // un punto del toro: fi attorno all'asse, te attorno al tubo (di raggio rt), poi inclinato e messo in prospettiva.
+      // Stessi conti di geoRuota(…, 0, incl, rollio), ma con seni e coseni presi una volta sola e senza creare liste
+      // (sono circa 1800 punti a fotogramma). Scrive x, y e k (prospettiva) in PT.
+      const cI = Math.cos(incl), sI = Math.sin(incl), cR = Math.cos(rollio), sR = Math.sin(rollio), PT = [0, 0, 0];
+      const puntoCS = (cf, sf, ct, st_, rt) => {
+        const q = 1 + rt * ct, x = q * cf, y0 = rt * st_, z0 = q * sf;
+        const y = y0 * cI - z0 * sI, z = y0 * sI + z0 * cI, X = x * cR - y * sR, Y = x * sR + y * cR, k = 4.6 / (4.6 - z);
+        PT[0] = cx + X * Rm * k; PT[1] = cy + Y * Rm * k; PT[2] = k;
+        return PT;
       };
+      const punto = (fi, te, rt) => puntoCS(Math.cos(fi), Math.sin(fi), Math.cos(te), Math.sin(te), rt);
+      const TT = PORTALE_TRIG;
       g.save(); g.globalCompositeOperation = 'lighter';
       const campo = new Path2D(), cerchi = Array.from({ length: 6 }, () => new Path2D()), giri = new Path2D();
-      for (let i = 0; i < 12; i++) for (let j = 0; j <= 24; j++) {   // il campo attorno: anelli larghi che passano quasi per il centro
-        const [x, y] = punto(i * TAU / 12 - gira * 0.5, j * TAU / 24, 0.93);
-        j ? campo.lineTo(x, y) : campo.moveTo(x, y);
+      for (let i = 0; i < 12; i++) {   // il campo attorno: anelli larghi che passano quasi per il centro
+        const fi = i * TAU / 12 - gira * 0.5, cf = Math.cos(fi), sf = Math.sin(fi);
+        for (let j = 0; j <= 24; j++) { const P = puntoCS(cf, sf, TT.c24[j], TT.s24[j], 0.93); j ? campo.lineTo(P[0], P[1]) : campo.moveTo(P[0], P[1]); }
       }
-      for (let i = 0; i < 36; i++) for (let j = 0; j <= 18; j++) {   // gli anelli del tubo, a spicchi di colore
-        const [x, y] = punto(i * TAU / 36 + gira, j * TAU / 18, rm), p = cerchi[Math.floor(i / 6)];
-        j ? p.lineTo(x, y) : p.moveTo(x, y);
+      for (let i = 0; i < 36; i++) {   // gli anelli del tubo, a spicchi di colore
+        const fi = i * TAU / 36 + gira, cf = Math.cos(fi), sf = Math.sin(fi), p = cerchi[Math.floor(i / 6)];
+        for (let j = 0; j <= 18; j++) { const P = puntoCS(cf, sf, TT.c18[j], TT.s18[j], rm); j ? p.lineTo(P[0], P[1]) : p.moveTo(P[0], P[1]); }
       }
-      for (let j = 0; j < 9; j++) for (let i = 0; i <= 72; i++) {   // i giri lunghi: scorrono da fuori verso il foro, senza fermarsi mai
-        const [x, y] = punto(i * TAU / 72, j * TAU / 9 + scorre, rm);
-        i ? giri.lineTo(x, y) : giri.moveTo(x, y);
+      for (let j = 0; j < 9; j++) {   // i giri lunghi: scorrono da fuori verso il foro, senza fermarsi mai
+        const te = j * TAU / 9 + scorre, ct = Math.cos(te), sn = Math.sin(te);
+        for (let i = 0; i <= 72; i++) { const P = puntoCS(TT.c72[i], TT.s72[i], ct, sn, rm); i ? giri.lineTo(P[0], P[1]) : giri.moveTo(P[0], P[1]); }
       }
       geoFilo(g, campo, hsl(ht + 150, 80, 62), Math.max(1, U * 0.0012), wTo * (0.22 + s.medi * 0.3));
       cerchi.forEach((p, i) => geoFilo(g, p, hsl(ht + i * 60, 100, 62), w * 0.8, wTo * (0.55 + s.v[i * 7 + 2] * 0.9)));
       neon(g, giri, hsl(ht + 180, 60, 78), w * 0.7, wTo * (0.4 + s.alti * 0.7), false);
-      for (let i = 0; i < 140; i++) {   // scintille che scorrono sulla pelle del toro
-        const [x, y, k] = punto(hash(i * 1.7) * TAU + gira, hash(i * 3.1) * TAU + tv * (1 + hash(i * 5.3)), rm);
-        luce(g, x, y, U * 0.009 * k * (1 + s.alti * 1.5), ht + hash(i) * 120, wTo * (0.35 + 0.5 * hash(i * 7.7)));
+      for (let i = 0; i < 140; i++) {   // scintille che scorrono sulla pelle del toro (i numeri a caso sono già pronti)
+        const h = TT.sc[i], [x, y, k] = punto(h[0] + gira, h[1] + tv * h[2], rm);
+        luce(g, x, y, U * 0.009 * k * (1 + s.alti * 1.5), ht + h[3], wTo * h[4]);
       }
       for (let j = 0; j < 14; j++) {   // l'asse: la luce che attraversa il foro, dal basso verso l'alto
         const u = (tv * 0.45 + j / 14) % 1, [xx, yy, z] = geoRuota([0, lerp(1.9, -1.9, u), 0], 0, incl, rollio), k = 4.6 / (4.6 - z);
@@ -970,18 +1001,48 @@ scena({
       g.restore();
     }
     // il cielo aperto: la nebulosa ingrandita, i nodi che pulsano, tante stelle
-    const cielo = f => {
+    // riq = [x0, y0, x1, y1]: se c'è, del cielo serve solo quel riquadro (la pupilla, ritagliata): si disegna solo ciò che ci cade
+    // dentro, perché le luci dentro un ritaglio costano moltissimo anche quando non si vedono. Ciò che si vede resta identico.
+    const cielo = (f, riq) => {
       const nb = geoNebulosa(), k = Math.max(L / 400, A / 225) * 1.25 * (1 + 0.04 * Math.sin(tq * 0.12));
+      const tx = cx - (tq - 44) * U * 0.006, rot = Math.sin(tq * 0.05) * 0.03;
+      let lx0 = -Infinity, ly0 = -Infinity, lx1 = Infinity, ly1 = Infinity;   // il riquadro visto dentro il cielo (girato)
+      if (riq) {
+        const cr = Math.cos(rot), sr = Math.sin(rot);
+        lx0 = ly0 = Infinity; lx1 = ly1 = -Infinity;
+        for (const [px, py] of [[riq[0], riq[1]], [riq[2], riq[1]], [riq[0], riq[3]], [riq[2], riq[3]]]) {
+          const dx = px - tx, dy = py - cy, lx = dx * cr + dy * sr, ly = -dx * sr + dy * cr;
+          lx0 = Math.min(lx0, lx); lx1 = Math.max(lx1, lx); ly0 = Math.min(ly0, ly); ly1 = Math.max(ly1, ly);
+        }
+      }
       g.save(); g.globalCompositeOperation = 'source-over'; g.globalAlpha = f;
-      g.translate(cx - (tq - 44) * U * 0.006, cy); g.rotate(Math.sin(tq * 0.05) * 0.03);
-      g.drawImage(nb, -200 * k, -112.5 * k, 400 * k, 225 * k);
+      g.translate(tx, cy); g.rotate(rot);
+      if (!riq) g.drawImage(nb, -200 * k, -112.5 * k, 400 * k, 225 * k);
+      else {   // solo il pezzo di nebulosa sotto il riquadro (con due pixel di margine)
+        const u0 = Math.max(0, Math.floor((lx0 + 200 * k) / k) - 2), u1 = Math.min(400, Math.ceil((lx1 + 200 * k) / k) + 2);
+        const v0 = Math.max(0, Math.floor((ly0 + 112.5 * k) / k) - 2), v1 = Math.min(225, Math.ceil((ly1 + 112.5 * k) / k) + 2);
+        if (u1 > u0 && v1 > v0) g.drawImage(nb, u0, v0, u1 - u0, v1 - v0, -200 * k + u0 * k, -112.5 * k + v0 * k, (u1 - u0) * k, (v1 - v0) * k);
+      }
       g.globalAlpha = 1; g.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 7; i++) {
         const t = hash(i * 9.1), x = (-180 + t * 360) * k * 0.95, y = (52 - t * 105 + Math.sin(t * 6) * 22) * k;
-        luce(g, x, y, U * (0.05 + 0.05 * hash(i)) * (1 + s.bassi * 0.5), 270 + hash(i * 3) * 80, f * (0.25 + 0.2 * Math.sin(tq * 0.8 + i)));
+        const r = U * (0.05 + 0.05 * hash(i)) * (1 + s.bassi * 0.5);
+        if (x + r < lx0 || x - r > lx1 || y + r < ly0 || y - r > ly1) continue;
+        luce(g, x, y, r, 270 + hash(i * 3) * 80, f * (0.25 + 0.2 * Math.sin(tq * 0.8 + i)));
       }
       g.restore();
-      geoStelle(g, L, A, s, 110, f * 0.9, 200, 11);
+      if (!riq) { geoStelle(g, L, A, s, 110, f * 0.9, 200, 11); return; }
+      // le stesse stelle di geoStelle (stessi numeri), ma solo quelle che cadono nel riquadro
+      const forza = f * 0.9;
+      if (forza <= 0.01) return;
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 110; i++) {
+        const kk = i + 11000, tw = 0.5 + 0.5 * Math.sin(s.t * (0.5 + hash(kk * 1.7) * 2.5) + kk);
+        const x = hash(kk * 3.1) * L, y = hash(kk * 7.3) * A, r = U * (0.003 + 0.007 * hash(kk * 1.3)) * (0.8 + s.alti * tw);
+        if (x + r < riq[0] || x - r > riq[2] || y + r < riq[1] || y - r > riq[3]) continue;
+        luce(g, x, y, r, 200 + hash(kk * 5.9) * 90, forza * (0.2 + 0.6 * tw));
+      }
+      g.globalCompositeOperation = 'source-over';
     };
     // ---- l'occhio in fondo al tunnel: si apre, cresce, e nella pupilla c'è già il cielo ----
     if (ts > 35 && ts < 46.6) {
@@ -1011,7 +1072,8 @@ scena({
         for (let i = 0; i < 12; i++) { const a = i * TAU / 12 - ts * 0.1; cerchio(ir, Math.cos(a) * E * 0.36, Math.sin(a) * E * 0.36, E * 0.07); }
         neon(g, ir, hsl(he + 150, 100, 60), w, wE * (0.7 + s.alti));
         const pu = new Path2D(); cerchio(pu, 0, 0, E * 0.17);
-        g.save(); g.clip(pu); g.translate(-ex, -ey); cielo(1); g.restore();
+        const rp = E * 0.17 + 3;
+        g.save(); g.clip(pu); g.translate(-ex, -ey); cielo(1, [ex - rp, ey - rp, ex + rp, ey + rp]); g.restore();
         g.globalCompositeOperation = 'lighter';
         neon(g, pu, hsl(he, 100, 70), w, wE);
         g.restore();
@@ -1423,8 +1485,9 @@ scena({
         }
         sx.restore();
       }
-      if (ts > 49) { sx.globalCompositeOperation = 'source-atop'; sx.globalAlpha = 1 - Math.exp(-dt * 0.55); sx.fillStyle = '#7a6489'; sx.fillRect(0, 0, S, S); sx.globalAlpha = 1; sx.globalCompositeOperation = 'source-over'; }
       const uS = T(49, 55.2), K = 12;
+      // i colori si mescolano (finché la sabbia si vede: dopo, nel fiume, ridipingere la tela grande a ogni fotogramma è lavoro perso)
+      if (ts > 49 && uS < 1) { sx.globalCompositeOperation = 'source-atop'; sx.globalAlpha = 1 - Math.exp(-dt * 0.55); sx.fillStyle = '#7a6489'; sx.fillRect(0, 0, S, S); sx.globalAlpha = 1; sx.globalCompositeOperation = 'source-over'; }
       g.save(); g.translate(cx + spX, cy); g.rotate(st.giro);
       if (uS <= 0) g.drawImage(st.sab, -Rs, -Rs, 2 * Rs, 2 * Rs);
       else for (let k = 0; k < K; k++) {   // la scopa passa dal bordo al centro: ciò che è fuori si schiaccia sul fronte e gira

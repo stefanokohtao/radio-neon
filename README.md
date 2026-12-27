@@ -2,7 +2,7 @@
 
 Una radio di internet per la scrivania del Mac e per i telefoni Android, in stile futurista al neon.
 Suona solo **radio gratuite** (98 tra psychill, chill-out, ambient, psytrance, dark psy, progressive, techno, drum and bass…),
-con un equalizzatore alla Winamp e **33 scene animate** che si muovono a tempo di musica.
+con un equalizzatore alla Winamp e **37 scene animate** che si muovono a tempo di musica.
 
 ![Le scene al neon](foto/scene-neon.jpg)
 
